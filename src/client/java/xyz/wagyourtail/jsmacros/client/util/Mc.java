@@ -4,6 +4,7 @@ package xyz.wagyourtail.jsmacros.client.util;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.ArgumentType;
+import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.ChatFormatting;
@@ -22,6 +23,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.commands.arguments.TeamColorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.Packet;
@@ -140,6 +142,10 @@ public final class Mc {
     public static int formattingColor(ChatFormatting formatting) {
         TextColor color = TextColor.fromLegacyFormat(formatting);
         return color == null ? -1 : color.getValue();
+    }
+
+    public static RegistryFriendlyByteBuf registryBuffer(RegistryFriendlyByteBuf source, ByteBuf bytes) {
+        return new RegistryFriendlyByteBuf(bytes, source.registryAccess());
     }
 
     public static <T> void writeCollection(FriendlyByteBuf buf, Collection<T> collection, MethodWrapper<FriendlyByteBuf, T, ?, ?> writer) {

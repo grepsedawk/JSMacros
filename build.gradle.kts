@@ -218,7 +218,20 @@ core.apply {
     runtimeClasspath += minecraftLibraries
 }
 
+sourceSets.test {
+    compileClasspath += client.output + client.compileClasspath
+    runtimeClasspath += client.output + client.runtimeClasspath
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
 dependencies {
+    testImplementation(libs.junit.api)
+    testRuntimeOnly(libs.junit.engine)
+    testRuntimeOnly(libs.junit.launcher)
+
     val coreImplementation by configurations.getting
     val coreCompileOnly by configurations.getting
     val fabricModImplementation by configurations.getting
@@ -384,7 +397,19 @@ val generateTypeScriptMetadata by tasks.registering {
     }
 }
 
+val packetNames = layout.buildDirectory.file("packet-names.txt")
+val generatePacketNames by tasks.registering(JavaExec::class) {
+    classpath = client.runtimeClasspath
+    mainClass.set("xyz.wagyourtail.jsmacros.client.api.helper.PacketByteBufferHelper")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    workingDir(layout.buildDirectory)
+    outputs.file(packetNames)
+    args(packetNames.get().asFile.absolutePath)
+}
+
 val copyTSDoc by tasks.registering(Sync::class) {
+    dependsOn(generatePacketNames)
+    inputs.file(packetNames)
     group = "documentation"
     description = "Assembles the TypeScript editor bundle"
     from(generateTSDoc) {
@@ -395,6 +420,12 @@ val copyTSDoc by tasks.registering(Sync::class) {
     from("docs/typescript") {
         include("headers/*.d.ts", "README.md", "LICENSE-MIT")
         exclude("headers/Structure.d.ts")
+        filesMatching("headers/McIdsAndEnums.d.ts") {
+            val names = packetNames.get().asFile.readLines().joinToString(" | ") { JsonOutput.toJson(it) }
+            filter { line: String ->
+                if (line == "type PacketName = string") "type PacketName = $names | (string & {})" else line
+            }
+        }
     }
     from("LICENSE")
     into(layout.buildDirectory.dir("docs/typescript"))
