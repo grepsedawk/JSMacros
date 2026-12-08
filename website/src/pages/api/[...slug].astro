@@ -1,0 +1,35 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { loadApi, renderClass } from '../../lib/api.mjs';
+
+export function getStaticPaths() {
+	const api = loadApi();
+	if (!api) return [];
+	return api.classes.map((entry) => ({ params: { slug: entry.slug }, props: { slug: entry.slug } }));
+}
+
+const api = loadApi();
+const entry = api.bySlug.get(Astro.props.slug);
+const { html, headings, summary } = renderClass(entry, import.meta.env.BASE_URL.replace(/\/?$/, '/'));
+const kindLabel = { library: 'Library', event: 'Event', class: 'Class' }[entry.kind];
+---
+
+<StarlightPage
+	frontmatter={{ title: entry.title, description: summary || `${entry.qualified} API reference.` }}
+	headings={headings}
+>
+	<div class="api-meta">
+		<span class={`api-kind api-kind-${entry.kind}`}>{kindLabel}</span>
+		<code>{entry.qualified}</code>
+		<span class="api-version">v{api.version}</span>
+	</div>
+	{entry.kind === 'library' && (
+		<p class="api-hint">Available in every script as the global <code>{entry.alias}</code>.</p>
+	)}
+	{entry.kind === 'event' && (
+		<p class="api-hint">
+			Listen with <code>JsMacros.on("{entry.alias}", ...)</code> or bind a macro to the <code>{entry.alias}</code> event.
+		</p>
+	)}
+	<div class="api-doc" set:html={html} />
+</StarlightPage>

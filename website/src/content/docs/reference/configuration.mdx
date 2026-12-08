@@ -1,0 +1,71 @@
+---
+title: Configuration
+description: Where JsMacros Reloaded keeps its settings, what each option does and its default, and how profiles work.
+---
+
+import { FileTree } from '@astrojs/starlight/components';
+
+Everything lives under `.minecraft/config/jsMacros/`:
+
+<FileTree>
+- config/jsMacros/
+  - options.json settings and every profile's triggers
+  - options.json.v3.bak written when options.json fails to load (the number is the file's version)
+  - Macros/ your scripts
+  - Extensions/ language extension jars
+</FileTree>
+
+`options.json` has `core` and `client` sections, plus a `version` number. The bundled Graal extension also adds a `graal` section with `extraGraalOptions`, an empty map of option names to string values by default. You normally never open it: change settings from the hub instead, and they are written when you close the settings overlay.
+
+## Editing settings in the hub
+
+Open the hub (`K` by default), then press **Settings** in the top right. The options are grouped under General, Gui, Editor (with Color and Linter Scripts inside it), Languages (with Graal Options inside it), Services and Profile. Extra Graal Options is under Languages > Graal Options. The [hub page](/JSMacros/start/hub/) covers the rest of the screen.
+
+If you edit `options.json` by hand, quit the game first. The game rewrites the whole file when it saves, so changes made while it runs can be overwritten. If a section fails to parse, the old file is moved to `options.json.v<N>.bak` and defaults are used for it.
+
+## General
+
+| Option (key) | Default | What it does |
+|---|---|---|
+| Max Joined Lock Time (`core.maxLockTime`) | `500` | Milliseconds a joined script may hold up the thing that triggered it. Past that the script is stopped and an error is logged. Hub-bound triggers are also disabled; `JsMacros.on` listeners have no hub trigger to disable. See [threads and ticks](/JSMacros/guides/threads-and-ticks/). |
+| `core.anythingIgnored` | `Sound`, `Tick`, `RecvPacket`, `SendPacket` | Events that do **not** reach scripts listening on the catch-all `ANYTHING` event. Those 4 fire constantly, which is why they are excluded. Specific listeners for them are unaffected. |
+| Disable KEY event when any screen is open (`client.disableKeyWhenScreenOpen`) | `true` | While any screen is open, `Key` events and key-triggered scripts do not fire. Turn it off to bind scripts that should work from the inventory or other screens. It has no effect on pressing keys from a script. See [keybinds](/JSMacros/guides/keybinds/). |
+
+## Profile
+
+| Option (key) | Default | What it does |
+|---|---|---|
+| Default Profile (`core.defaultProfile`) | `default` | The profile loaded at startup. |
+| Current Profile (`core.currentProfile`) | the default | Switches profile now. The current one is saved first, then the new one is loaded (and created empty if it does not exist). |
+| Profile List (`core.profiles`) | one profile, `default` | Every profile and its triggers. |
+
+A profile is a named set of triggers (key and event bindings, each with a script file, an enabled flag and a joined flag). Your Keys and Events tabs show the current profile's triggers only, and switching profiles swaps them. A fresh `default` profile has 1 trigger: an enabled `ProfileLoad` event that runs `index.js` from the `Macros` folder. [EventProfileLoad](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventProfileLoad/) fires every time a profile loads, so `index.js` is the place for startup code. Services are stored separately (`core.services`) and do not change with the profile.
+
+In `options.json`, each trigger has a `triggerType` (`KEY_RISING`, `KEY_FALLING`, `KEY_BOTH` or `EVENT`), an `event` (a key name like `key.keyboard.j`, with modifiers prefixed and joined by `+`, or an event name), a `scriptFile`, and `enabled` and `joined` flags.
+
+## Gui
+
+| Option (key) | Default | What it does |
+|---|---|---|
+| Macro List Sort Method (`client.sortMethod`) | `Enabled` | Sorting of the Keys and Events lists: `Enabled`, `TriggerName` or `FileName`. |
+| Service List Sort Method (`client.sortServicesMethod`) | `Enabled` | Sorting of the Services list: `Name`, `FileName`, `Enabled` or `Running`. |
+| Show slot indexes (`client.showSlotIndexes`) | `false` | Draws slot numbers on inventory slots, useful when writing scripts that click slots. |
+
+## Editor
+
+| Option (key) | Default | What it does |
+|---|---|---|
+| History (`client.editorHistorySize`) | `20` | Undo history length in the built-in editor. |
+| Auto Complete (`client.editorSuggestions`) | `true` | Autocomplete suggestions in the built-in editor. |
+| Font (`client.editorFont`) | `jsmacros:monocraft` | Font for the editor, chosen from the loaded fonts. |
+| Editor Theme Colors (`client.editorTheme`) | built-in palette | Syntax colors by token type (keyword, string, comment and so on), as RGB values. |
+| Linter Scripts (`client.editorLinterOverrides`) | empty | Per-language script (path relative to the Macros folder) used for syntax linting in place of the built-in highlighter. |
+| Use external editor (`client.externalEditor`) | `false` | Open scripts in another program instead of the built-in editor. |
+| Command (`client.externalEditorCommand`) | `code %MacroFolder %File` | The command to run. `%File` becomes the script's absolute path and `%MacroFolder` the absolute path of the Macros folder. The default opens VS Code. |
+
+## Services
+
+| Option (key) | Default | What it does |
+|---|---|---|
+| Show running services (`client.showRunningServices`) | `false` | Starting state of the Show services checkbox on the Running screen. Ticking the checkbox there changes it. |
+| Auto reload services on change (`client.serviceAutoReload`) | `false` | Restarts an enabled, running service when its script file's modified time changes. A service that crashed is restarted the same way. See [services](/JSMacros/guides/services/). |

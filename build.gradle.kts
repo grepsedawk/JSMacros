@@ -240,14 +240,14 @@ val generatePyDoc by tasks.registering(Javadoc::class) {
     group = "documentation"
     description = "Generates the python documentation for the project"
 
-    source = sourceSets.main.get().allJava + core.allJava
+    source = sourceSets.main.get().allJava + core.allJava + client.allJava
     setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/python/JsMacrosAC/"))
     options.doclet = "xyz.wagyourtail.doclet.pydoclet.Main"
     options.docletpath(File(rootProject.rootDir, "buildSrc/build/libs/buildSrc.jar"))
     (options as CoreJavadocOptions).addStringOption("v", mod_version)
 
     doFirst {
-        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath
+        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath + client.compileClasspath
     }
 }
 
@@ -264,9 +264,9 @@ val generateTSDoc by tasks.registering(Javadoc::class) {
     group = "documentation"
     description = "Generates the typescript documentation for the project"
 
-    source = sourceSets.main.get().allJava + core.allJava
+    source = sourceSets.main.get().allJava + core.allJava + client.allJava
     doFirst {
-        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath
+        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath + client.compileClasspath
     }
     setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/typescript/headers/"))
     options.doclet = "xyz.wagyourtail.doclet.tsdoclet.Main"
@@ -287,7 +287,7 @@ val generateWebDoc by tasks.registering(Javadoc::class) {
     group = "documentation"
     description = "Generates the web documentation for the project"
 
-    source = sourceSets.main.get().allJava + core.allJava
+    source = sourceSets.main.get().allJava + core.allJava + client.allJava
     setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/web/"))
     options.doclet = "xyz.wagyourtail.doclet.webdoclet.Main"
     options.docletpath(File(rootProject.rootDir, "buildSrc/build/libs/buildSrc.jar"))
@@ -296,7 +296,7 @@ val generateWebDoc by tasks.registering(Javadoc::class) {
     (options as StandardJavadocDocletOptions).links("https://docs.oracle.com/javase/8/docs/api/", "https://www.javadoc.io/doc/org.slf4j/slf4j-api/1.7.30/", "https://javadoc.io/doc/com.neovisionaries/nv-websocket-client/latest/")
 
     doFirst {
-        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath
+        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath + client.compileClasspath
     }
 }
 

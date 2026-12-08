@@ -1,45 +1,64 @@
-# JsMacros Reloaded
+<p align="center">
+  <img src="src/main/resources/assets/jsmacros/icon.png" alt="JsMacros" width="128">
+</p>
 
-A Fabric mod for scripting Minecraft. Write scripts in JavaScript (or Ruby, see below)
-that react to game events: chat messages, ticks, keybinds, whatever. The original
-[JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained,
-so this fork carries it forward on current Minecraft versions.
+<h1 align="center">JsMacros Reloaded</h1>
 
-## Downloads
+<p align="center">
+  Script the Minecraft client in JavaScript, Ruby or Python.
+</p>
 
-Grab the jar from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases).
-That's it, releases live there and only there.
+<p align="center">
+  <a href="https://grepsedawk.github.io/JSMacros/"><img alt="Docs" src="https://img.shields.io/badge/docs-grepsedawk.github.io%2FJSMacros-e0565f"></a>
+  <a href="https://modrinth.com/mod/jsmacros-reloaded"><img alt="Modrinth downloads" src="https://img.shields.io/modrinth/dt/jsmacros-reloaded?logo=modrinth&label=modrinth&color=00af5c"></a>
+  <a href="https://github.com/grepsedawk/JSMacros/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/grepsedawk/JSMacros?color=6fa4f2"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/grepsedawk/JSMacros"></a>
+</p>
 
-[![Build Release](https://github.com/grepsedawk/JSMacros/actions/workflows/release.yml/badge.svg)](https://github.com/grepsedawk/JSMacros/actions/workflows/release.yml)
+<p align="center">
+  <a href="https://grepsedawk.github.io/JSMacros/start/install/"><b>Install</b></a> ·
+  <a href="https://grepsedawk.github.io/JSMacros/start/first-script/"><b>First script</b></a> ·
+  <a href="https://grepsedawk.github.io/JSMacros/guides/examples/"><b>Examples</b></a> ·
+  <a href="https://grepsedawk.github.io/JSMacros/api/"><b>API reference</b></a>
+</p>
+
+---
+
+JsMacros Reloaded is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
 
 ## Getting started
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version.
-2. Drop the JsMacros jar into your `mods` folder.
-3. Launch the game and press `K` (default) to open the JsMacros hub.
-4. Create a script and bind it to an event.
+2. Grab the jar for your version from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder.
+3. Launch the game and press `K` to open the JsMacros hub.
+4. Create a script and bind it to a key or an event.
 
-Scripts live in `config/jsmacros/Macros`. A first script can be as small as this,
-like so:
+Scripts live in `config/jsMacros/Macros`. Here is one that toggles a loop each time you press its key, like so:
 
 ```js
-Chat.log("Hello from JsMacros!");
+const name = "ToggleScript";
+const enabled = GlobalVars.toggleBoolean(name);
+Chat.log(name + (enabled ? " enabled" : " disabled"));
+
+while (GlobalVars.getBoolean(name)) {
+    Chat.log("do stuff here...");
+    Client.waitTick(20);
+}
 ```
 
-Bind that to the `Key` event and every keypress logs to chat. From there the
-[documentation site](https://jsmacros.wagyourtail.xyz) covers the full API: events,
-the `Player`/`World`/`Chat` libraries, services, and everything else.
+`GlobalVars` keeps the flag between runs, so pressing the key again stops the loop. The [docs](https://grepsedawk.github.io/JSMacros/) walk through events, threads, services, rendering and the full API from there.
 
-## Ruby scripting
+## Languages
 
-Prefer Ruby? [jsmacros-ruby](https://github.com/grepsedawk/jsmacros-ruby) is an
-extension that runs JRuby scripts with the same API in snake_case
-(`Player.get_player`, `Client.wait_tick`, and so on).
+- **JavaScript** runs on GraalJS and ships with the mod.
+- **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), a separate mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`).
+- **Python** uses the `jsmacros-python-extension.jar` attached to releases. It's newer and less tested than the other two.
+
+The [editor setup page](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) has TypeScript typings and Python stubs for autocomplete.
 
 ## Development
 
-You need a JDK to launch Gradle (21 works) and the build utilizes a JDK 25
-toolchain, which Gradle will provision if it can't find one.
+You need a JDK to launch Gradle (21 works) and the build utilizes a JDK 25 toolchain, which Gradle will provision if it can't find one.
 
 ```sh
 ./gradlew build            # compile and assemble the jars
@@ -47,17 +66,20 @@ toolchain, which Gradle will provision if it can't find one.
 ./gradlew createDist       # build the distributable jars (what CI runs)
 ```
 
-There is no unit test suite currently, `build` plus a `fabricRunClient` smoke test
-is the verification story. CI runs `createDist` on every push.
+JUnit tests live in `extension/src/test`, `extension/graal/js/src/test` and `extension/graal/python/src/test`. Run them with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`. Use `fabricRunClient` for an in-game smoke test. CI runs `createDist` on every push to `main` or `reloaded-canonical`.
 
-Releases are cut by tagging `vX.Y.Z+<mc version>` on `main` and publishing a GitHub
-release; CI attaches the jars and publishes to Modrinth.
+The docs site lives in [`website/`](website) (Astro Starlight). The API reference is generated from the Java source, so build it once before running the site locally:
+
+```sh
+./gradlew copyWebDoc
+cd website && npm install && npm run dev
+```
+
+Releases are cut by tagging `vX.Y.Z+<mc version>` on `main` and publishing a GitHub release; CI attaches the jars and publishes to Modrinth. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
 
 ## Credits
 
-Fork of [JsMacros](https://github.com/wagyourtail/JsMacros) by WagYourTail. The
-Minecraft 26.1 port is based on work by Pablete1234, and the rendering subsystem
-is by Jack Manning.
+Fork of [JsMacros](https://github.com/wagyourtail/JsMacros) by WagYourTail. The Minecraft 26.1 port is based on work by Pablete1234, and the rendering subsystem is by Jack Manning.
 
 ## License
 

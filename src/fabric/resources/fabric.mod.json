@@ -12,8 +12,9 @@
     "Jack Manning"
   ],
   "contact": {
-    "homepage": "https://wagyourtail.xyz/",
-    "sources": "https://github.com/wagyourtail/JsMacros"
+    "homepage": "https://grepsedawk.github.io/JSMacros/",
+    "sources": "https://github.com/grepsedawk/JSMacros",
+    "issues": "https://github.com/grepsedawk/JSMacros/issues"
   },
   "license": "MPL-2.0",
   "icon": "assets/jsmacros/icon.png",

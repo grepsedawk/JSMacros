@@ -1,0 +1,46 @@
+---
+title: Python
+description: Add Python scripting through the GraalPy extension jar, and what is and is not verified about it.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Untested end to end">
+The Python extension builds, ships in releases and is detected at startup, but nobody has confirmed here that a `.py` macro runs correctly in game. Treat this page as setup instructions for something experimental.
+</Aside>
+
+Python runs on GraalPy, the same Graal engine that runs JavaScript, delivered as an optional extension jar. It is not bundled in the mod because it is large (124 MB in release 2.2.2).
+
+## Install
+
+<Steps>
+
+1. Download `jsmacros-python-extension.jar` from the [latest GitHub release](https://github.com/grepsedawk/JSMacros/releases). It is attached next to the mod jars. It is only on GitHub, not Modrinth (the Modrinth versions list only the mod jars).
+2. Put it in `config/jsMacros/Extensions/` (create the folder if it does not exist; JsMacros creates it on first launch).
+3. Restart the game. On each launch the loader unpacks the extension's bundled runtime jars into `config/jsMacros/Extensions/tmp/`, so expect that folder to be large.
+
+</Steps>
+
+It goes in `Extensions/`, not `mods/`. The jar has no `fabric.mod.json`, so Fabric ignores it. JsMacros finds it by scanning the `Extensions` folder and loading its `ServiceLoader` entry (see [extensions](/JSMacros/reference/extensions/)). The jar's version (GraalPy 24.0.1) matches the GraalJS version in the same release.
+
+## Scripts
+
+Files ending in `.py` go in `config/jsMacros/Macros/` like any other script. The core Graal extension picks the language for a file from its extension, and it only claims `.py` files when the Python runtime is present, which is why the jar has to be installed first. The libraries, `event`, `file` and `context` are bound as globals, the same as in JavaScript.
+
+What the Python side of the code does, from the source:
+
+- A background thread starts Python once at launch to warm it up (it prints `py pre-loaded.`).
+- `JavaWrapper.methodToJava` is the Graal one, shared with JavaScript, so a Python function should be passable as a callback the same way. I have not run it.
+
+Like this, if it works:
+
+```python
+def on_tick(event, context):
+    Chat.log("tick")
+
+JsMacros.once("Tick", JavaWrapper.methodToJava(on_tick))
+```
+
+## IDE stubs
+
+Autocomplete for Python comes from a separate stub package, covered on [editor setup](/JSMacros/languages/editor-setup/#python). It is for the editor only.

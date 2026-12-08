@@ -1,0 +1,68 @@
+---
+title: JsMacros Reloaded
+description: Script Minecraft with JavaScript, Ruby or Python. A maintained fork of JsMacros for current Fabric versions.
+template: splash
+hero:
+  title: JsMacros Reloaded
+  tagline: Script the Minecraft client in JavaScript, Ruby or Python, with one API for chat, input, rendering and the world.
+  image:
+    file: ../../assets/logo.png
+  actions:
+    - text: Get started
+      link: /JSMacros/start/install/
+      icon: right-arrow
+    - text: Download on Modrinth
+      link: https://modrinth.com/mod/jsmacros-reloaded
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/grepsedawk/JSMacros
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+JsMacros Reloaded is a Fabric mod that runs scripts inside your Minecraft client. A script can react to events (chat messages, ticks, key presses, packets), read the world and the player, draw on the HUD, and send chat or commands. It is a maintained fork of [JsMacros](https://github.com/wagyourtail/JsMacros) for current Minecraft versions.
+
+Here is a script that toggles a loop each time you press its key, like so:
+
+```js
+const name = "ToggleScript";
+const enabled = GlobalVars.toggleBoolean(name);
+Chat.log(name + (enabled ? " enabled" : " disabled"));
+
+while (GlobalVars.getBoolean(name)) {
+    Chat.log("do stuff here...");
+    Client.waitTick(20);
+}
+```
+
+[GlobalVars](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) keeps the flag between runs, [Chat](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FChat/) prints to your chat window, and [Client.waitTick](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FClient/) pauses the script for 20 ticks (about a second). The [first script walkthrough](/JSMacros/start/first-script/) shows how to bind it to a key.
+
+<CardGrid>
+  <Card title="Events and triggers" icon="rocket">
+    Run a script on a key press or on any of the game events. [Read the guide](/JSMacros/guides/events/).
+  </Card>
+  <Card title="Drawing" icon="pencil">
+    Put text, shapes and items on the HUD and in the world. [Rendering guide](/JSMacros/guides/rendering/).
+  </Card>
+  <Card title="Languages" icon="puzzle">
+    JavaScript is built in. Ruby and Python come as add-ons. [Pick a language](/JSMacros/languages/javascript/).
+  </Card>
+  <Card title="Services" icon="setting">
+    Scripts that start with the game and keep running. [Services guide](/JSMacros/guides/services/).
+  </Card>
+  <Card title="API reference" icon="open-book">
+    Every library, event and helper class. [Browse the API](/JSMacros/api/).
+  </Card>
+  <Card title="Examples" icon="document">
+    Working scripts to copy from. [See examples](/JSMacros/guides/examples/).
+  </Card>
+</CardGrid>
+
+## Start here
+
+<LinkCard title="Install the mod" description="Pick the jar for your Minecraft version and drop it in mods." href="/JSMacros/start/install/" />
+
+## Where this came from
+
+JsMacros was created by WagYourTail and is licensed MPL-2.0. This fork's Minecraft 26.1 port builds on work by Pablete1234, and the rendering subsystem is by Jack Manning. [JsMacrosCE](https://github.com/JsMacrosCE/JsMacros) is a related fork. More on the [about page](/JSMacros/project/about/).

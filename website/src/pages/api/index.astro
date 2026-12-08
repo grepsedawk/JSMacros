@@ -1,0 +1,65 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { loadApi, describe } from '../../lib/api.mjs';
+
+const api = loadApi();
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const href = (entry) => `${base}api/${entry.slug}/`;
+const byTitle = (a, b) => a.title.localeCompare(b.title);
+const libraries = api ? api.classes.filter((c) => c.kind === 'library').sort(byTitle) : [];
+const events = api ? api.classes.filter((c) => c.kind === 'event').sort(byTitle) : [];
+const packages = new Map();
+for (const entry of api?.classes ?? []) {
+	if (!packages.has(entry.pkg)) packages.set(entry.pkg, []);
+	packages.get(entry.pkg).push(entry);
+}
+const sortedPackages = [...packages.entries()].sort(([a], [b]) => a.localeCompare(b));
+---
+
+<StarlightPage
+	frontmatter={{ title: 'API reference', description: 'Every library, event and class JsMacros exposes to scripts.' }}
+	headings={[
+		{ depth: 2, slug: 'libraries', text: 'Libraries' },
+		{ depth: 2, slug: 'events', text: 'Events' },
+		{ depth: 2, slug: 'all-classes', text: 'All classes' },
+	]}
+>
+	{api ? (
+		<>
+			<p>
+				Generated from the JsMacros source (v{api.version}). Libraries are globals in every script, events are what
+				you bind macros to or listen for with <code>JsMacros.on</code>, and everything else is the helper classes
+				those return.
+			</p>
+			<h2 id="libraries">Libraries</h2>
+			<CardGrid>
+				{libraries.map((entry) => <LinkCard title={entry.title} href={href(entry)} description={describe(entry)} />)}
+			</CardGrid>
+			<h2 id="events">Events</h2>
+			<ul class="api-event-list">
+				{events.map((entry) => (
+					<li>
+						<a href={href(entry)}>{entry.title}</a>
+						<span>{describe(entry)}</span>
+					</li>
+				))}
+			</ul>
+			<h2 id="all-classes">All classes</h2>
+			{sortedPackages.map(([pkg, entries]) => (
+				<details class="api-package">
+					<summary>
+						<code>{pkg}</code> <span>{entries.length}</span>
+					</summary>
+					<ul>
+						{entries.sort((a, b) => a.simple.localeCompare(b.simple)).map((entry) => (
+							<li><a href={href(entry)}>{entry.simple}</a></li>
+						))}
+					</ul>
+				</details>
+			))}
+		</>
+	) : (
+		<p>The API reference is generated during the site build. Run <code>./gradlew copyWebDoc</code> first.</p>
+	)}
+</StarlightPage>

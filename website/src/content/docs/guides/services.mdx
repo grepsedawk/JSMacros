@@ -1,0 +1,89 @@
+---
+title: Services
+description: Background scripts that start with the game, clean up after themselves when stopped, and can be managed from other scripts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A service is a script that is meant to keep running, such as an overlay or a background watcher. You register it once under a name, and JsMacros starts it for you. Unlike a key or event macro, a service has a start/stop lifecycle and a place to put cleanup code.
+
+## Registering one
+
+1. Open the hub and go to the Services tab. See the [hub page](/JSMacros/start/hub/) for the layout.
+2. Press `+`, type a name and confirm.
+3. Click the file button on the new row and pick your script. Services are added disabled.
+4. Press the Enabled button to turn on starting at launch, and the Running button to start it now.
+
+Enabled means the service starts when JsMacros loads, which is when the game starts. Running starts or stops it right now, whatever Enabled says. Services and their enabled state are saved in the config. With the "Auto reload services on change" setting on (off by default), an enabled, running service restarts whenever its file is saved.
+
+## The Service event
+
+A service script gets a [`Service` event](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/) as its `event` global. It has the service's `serviceName` and three things for cleanup:
+
+- `event.stopListener`: a wrapped function that runs when the service is stopped.
+- `event.postStopListener`: the same, but runs last.
+- `event.unregisterOnStop(offEvents, ...registrables)`: a shortcut that does the common cleanup for you. It unregisters anything with an `unregister` method, like a `Draw2D` or `Draw3D` (or a `CommandBuilder`). Listeners the script registered with `JsMacros.on` are removed too. With `offEvents` false that covers listeners whose callbacks belong to this script, and with `true` it covers every listener this script registered.
+
+On stop the order is `stopListener`, then listeners are removed, then the registrables are unregistered, then `postStopListener`. A service whose script has reached its last line is still considered running while it holds callbacks or a registrable, so listening is enough to keep one alive.
+
+`JsMacros.assertEvent(event, "Service")` at the top is optional. It throws if the script wasn't started as a service, and gives TypeScript the right type for `event`.
+
+## Example: a TPS overlay
+
+This puts the server TPS in the bottom left corner of the screen.
+
+```js
+JsMacros.assertEvent(event, "Service");
+
+const overlay = Hud.createDraw2D();
+let tpsText = null;
+
+// init also runs when the window is resized, and it clears the elements first,
+// so build the text here and keep the newest reference.
+overlay.setOnInit(JavaWrapper.methodToJava(() => {
+    tpsText = overlay.addText(World.getServerTPS(), 2, overlay.getHeight() - 10, 0xFFFFFF, true);
+}));
+overlay.register();
+
+JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
+    if (tpsText) {
+        tpsText.setText(World.getServerTPS());
+    }
+}));
+
+event.unregisterOnStop(false, overlay);
+```
+
+`World.getServerTPS()` returns a string with the instant TPS followed by 1, 5 and 15 minute averages, like `20.00, 1M: 20.0, 5M: 20.0, 15M: 20.0`. The `Text` lives in a variable that `setOnInit` refreshes. If you only assigned it once, a resize would replace the element and the variable would point at one that is no longer drawn.
+
+A hand-written `event.stopListener = JavaWrapper.methodToJava(() => { overlay.unregister(); })` does the same job as the last line, if you want to run other code on stop too.
+
+## Managing services from a script
+
+[`JsMacros.getServiceManager()`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) returns the [`ServiceManager`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/ServiceManager/). The main calls:
+
+| Call | Does |
+| --- | --- |
+| `registerService(name, path)` | Registers and, if enabled, starts a service. `path` is relative to the macros folder. Returns `false` if the name is taken. A third `enabled` argument is optional and defaults to true. |
+| `unregisterService(name)` | Stops and removes it. |
+| `startService(name)`, `stopService(name)`, `restartService(name)` | Run lifecycle changes. Each returns the previous state. |
+| `enableService(name)`, `disableService(name)` | Change the start-at-launch flag. |
+| `status(name)` | Returns a [`ServiceStatus`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/ServiceManager.ServiceStatus/). |
+| `isRunning(name)`, `isEnabled(name)` | Booleans. |
+| `getServices()` | The registered names. |
+| `getServiceData(name)` | The running service's `Service` event. Throws if it isn't running. |
+| `save()` | Writes the registered services to the config. |
+
+Statuses combine the two flags: `ENABLED` means enabled and running, `STOPPED` means enabled and not running, `RUNNING` means running but not enabled, `DISABLED` means neither, and `UNKNOWN` means no such service. For example:
+
+```js
+const services = JsMacros.getServiceManager();
+if (!services.isRunning("tps")) {
+    services.startService("tps");
+}
+Chat.log("tps is " + services.status("tps"));
+```
+
+<Aside type="note">
+Services registered from a script exist for the session unless you call `services.save()`. Those added in the hub are saved when you leave the Services tab.
+</Aside>

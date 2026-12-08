@@ -1,0 +1,54 @@
+---
+title: Building from source
+description: Build the mod, run a dev client, generate the API docs and build this site.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+You need a JDK to launch Gradle (21 works), and the build uses a JDK 25 toolchain. Gradle provisions that toolchain if it cannot find one.
+
+```sh
+git clone https://github.com/grepsedawk/JSMacros
+cd JSMacros
+./gradlew build            # compile and assemble the jars
+./gradlew fabricRunClient  # launch a dev Minecraft client with the mod loaded
+./gradlew createDist       # build the distributable jars into dist/
+```
+
+JUnit tests live in `extension/src/test`, `extension/graal/js/src/test` and `extension/graal/python/src/test`. Run them with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`. Use `fabricRunClient` for an in-game smoke test. CI runs `createDist` on every push to `main` or `reloaded-canonical`.
+
+<Aside type="note">
+`main` currently targets Minecraft 26.2 at mod version 2.1.0. Released builds for other Minecraft versions come from release tags, so check out the tag you want to build.
+</Aside>
+
+## Generating the API docs
+
+The generated reference (HTML, TypeScript headers and Python stubs) is assembled by three Gradle tasks:
+
+```sh
+./gradlew copyWebDoc copyTSDoc copyPyDoc
+```
+
+They copy the files under `docs/web`, `docs/typescript` and `docs/python` into `build/docs/`, and `createDist` bundles them with the jars.
+
+## Building this site
+
+The site is Astro Starlight in `website/`. Its API pages are built from the generated HTML in `build/docs/web/<version>/` (it picks the highest version folder). Point it somewhere else with `JSMACROS_API_DIR`.
+
+```sh
+cd website
+npm ci
+npm run build
+```
+
+Set the variable for a build against another location, like so:
+
+```sh
+JSMACROS_API_DIR=/path/to/docs/web npm run build
+```
+
+`npm run dev` serves it locally with reloads.
+
+## Releases
+
+A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z+<mc>`, for example `v2.2.2+26.3`. The workflow strips the `+<mc>` part to get the mod version, runs `./gradlew createDist`, attaches the jars to the release and publishes to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.

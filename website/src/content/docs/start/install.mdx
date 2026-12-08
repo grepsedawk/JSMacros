@@ -1,0 +1,47 @@
+---
+title: Install
+description: Download the right jar for your Minecraft version, drop it in mods, and optionally add Python or Ruby support.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+JsMacros Reloaded runs on Fabric only. Release 2.2.2 needs [Fabric Loader](https://fabricmc.net/use/) 0.19.3 or newer for Minecraft 26.1 and 26.2, or 0.19.5 or newer for Minecraft 26.3. Its `fabric.mod.json` does not declare Fabric API as a dependency.
+
+## Pick a jar
+
+Release 2.2.2 (2026-11-24) ships one jar per Minecraft version:
+
+| Minecraft | File |
+| --- | --- |
+| 26.1 to 26.1.2 | `jsmacros-26.1-2.2.2-fabric.jar` |
+| 26.2 | `jsmacros-26.2-2.2.2-fabric.jar` |
+| 26.3 | `jsmacros-26.3-2.2.2-fabric.jar` |
+
+Download them from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releases) or from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded). The release also includes `jsmacros-python-extension.jar`, covered below.
+
+<Steps>
+
+1. Install Fabric Loader for your Minecraft version and make a profile in the launcher.
+2. Put the matching `jsmacros-...-fabric.jar` in the `mods` folder.
+3. Start the game. Press `K` to open the macro hub (you can rebind it in Controls), or open it from Mod Menu if you have that installed.
+
+</Steps>
+
+The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `config/jsMacros/Macros/`, and the [hub](/JSMacros/start/hub/) has an Open Folder button in its file picker that takes you there.
+
+## Languages
+
+JavaScript works out of the box. Other languages are add-ons:
+
+- **Python**: drop `jsmacros-python-extension.jar` in `config/jsMacros/Extensions/`. This runs on GraalPy. Running Python scripts end to end is untested, so expect rough edges. See [Python](/JSMacros/languages/python/).
+- **Ruby**: a separate Fabric mod, [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), goes in `mods/`. It needs `fabric-language-kotlin`. See [Ruby](/JSMacros/languages/ruby/).
+
+Language extensions can also be dropped into `config/jsMacros/Extensions/` as jars, or shipped as a Fabric mod with a `jsmacros` entrypoint. The [extensions reference](/JSMacros/reference/extensions/) has the details.
+
+## Updating
+
+Swap the old jar in `mods` for the new one. Your `config/jsMacros/` folder (scripts, profiles, settings) is left alone. Use the jar that matches your Minecraft version, since each release builds one per version.
+
+<Aside type="note">
+The `main` branch of the repo is a few versions behind the release line, so build from a release tag if you compile it yourself. See [building from source](/JSMacros/project/building/).
+</Aside>
