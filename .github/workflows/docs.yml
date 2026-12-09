@@ -42,7 +42,10 @@ jobs:
       # Output lands in build/<mcProfile>/docs, and the default profile changes with each Minecraft port.
       - name: Package editor downloads
         run: |
-          docs_dir=$(ls -d "$GITHUB_WORKSPACE"/build/*/docs | head -n 1)
+          shopt -s nullglob
+          dirs=("$GITHUB_WORKSPACE"/build/*/docs)
+          if [ "${#dirs[@]}" -ne 1 ]; then echo "Expected one build/<profile>/docs, found ${#dirs[@]}" >&2; exit 1; fi
+          docs_dir=${dirs[0]}
           echo "JSMACROS_API_DIR=$docs_dir/web" >> "$GITHUB_ENV"
           mkdir -p website/public/downloads
           (cd "$docs_dir/typescript" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-typescript.zip" .)

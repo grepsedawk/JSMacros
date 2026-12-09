@@ -3,7 +3,7 @@ title: JavaScript
 description: What the bundled GraalJS engine supports, how to reach Java classes, and how to hand callbacks to the mod.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 JavaScript is the default language. Any `.js` file in `config/jsMacros/Macros/` runs on GraalJS, which is bundled inside the mod jar, so there is nothing extra to install.
 
@@ -23,12 +23,24 @@ Every script gets the libraries as globals (`Chat`, `Client`, `Player`, `World`,
 
 Graal exposes `Java.type` for loading a class by its fully qualified name:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const ArrayList = Java.type("java.util.ArrayList");
 const list = new ArrayList();
 list.add("a");
 Chat.log(list.size());
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+java_import java.util.ArrayList
+list = ArrayList.new
+list.add("a")
+Chat.log(list.size)
+```
+  </TabItem>
+</Tabs>
 
 Going the other way, `Java.from(javaList)` copies a Java list or array into a real JS array, and `Java.to(jsArray, "int[]")` builds a Java array from a JS one. All three, plus `Java.isJavaObject` and `Java.addToClasspath`, are typed in `Graal.d.ts` (see [editor setup](/JSMacros/languages/editor-setup/)). The full list of what Graal's `Java` object does is in the GraalJS documentation.
 
@@ -36,10 +48,20 @@ Going the other way, `Java.from(javaList)` copies a Java list or array into a re
 
 The 26.x builds are compiled against Mojang's official names (the build script uses `mojmap()`, and the source imports things like `net.minecraft.client.Minecraft`). At runtime that means you ask for the same names, not `class_310` style ones:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const Minecraft = Java.type("net.minecraft.client.Minecraft");
 const mc = Minecraft.getInstance();
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+java_import 'net.minecraft.client.Minecraft'
+mc = Minecraft.get_instance
+```
+  </TabItem>
+</Tabs>
 
 Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The generated typings still carry a `class_${string}` fallback for Minecraft packages that dates from then, so don't read it as the naming scheme.
 
@@ -47,9 +69,18 @@ Older scripts written for 1.20 and earlier used Yarn or intermediary names, and 
 
 When `Java.type` can't see a class, the [`Reflection`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FReflection/) library looks the class up with `Class.forName` through the mod's own class loader:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const cls = Reflection.getClass("net.minecraft.client.Minecraft");
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+cls = Reflection.get_class("net.minecraft.client.Minecraft")
+```
+  </TabItem>
+</Tabs>
 
 `Reflection.getClass(name, name2)` tries the first name and falls back to the second, which is how older scripts supported two mapping schemes at once. It also has `getMethod`, `getDeclaredMethod`, `getField`, `getDeclaredField`, `invokeMethod` and `newInstance`, and the `getDeclared*` variants reach private members. None of it is sandboxed.
 
@@ -57,11 +88,22 @@ const cls = Reflection.getClass("net.minecraft.client.Minecraft");
 
 Java methods that take a callback want a `MethodWrapper`, not a JS function. `JavaWrapper.methodToJava` makes one ([`IFWrapper`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/IFWrapper/) documents the interface):
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 JsMacros.on("Tick", JavaWrapper.methodToJava((event, context) => {
     // runs every tick
 }));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+def on_tick(event, context)
+end
+JsMacros.on("Tick", JavaWrapper.method_to_java(method(:on_tick)))
+```
+  </TabItem>
+</Tabs>
 
 [`JsMacros.on`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) takes the event name and the wrapped callback. A second `JavaWrapper.methodToJavaAsync` variant (and a version taking a priority first) runs the callback on a pool thread without making the caller wait.
 

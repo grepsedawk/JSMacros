@@ -3,20 +3,30 @@ title: Examples
 description: Short, practical scripts you can copy, each with the one thing you need to do to bind it.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Seven small recipes, all JavaScript. Every call in them was checked against the source, but none were run in a live game for this page, so test them before you rely on them. Save each one as a file in `config/jsMacros/Macros/` and bind it in the [hub](/JSMacros/start/hub/). If you haven't written a script yet, start with [your first script](/JSMacros/start/first-script/).
+Seven small recipes, each in JavaScript and Ruby. Every call in them was checked against the source, but none were run in a live game for this page, so test them before you rely on them. Save each one as a file in `config/jsMacros/Macros/` and bind it in the [hub](/JSMacros/start/hub/). If you haven't written a script yet, start with [your first script](/JSMacros/start/first-script/).
 
 ## Reply to chat
 
 Bind to the `RecvMessage` event on the Events tab.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const message = event.text.getStringStripFormatting();
 if (message.includes("!ping")) {
     Chat.say("pong");
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+message = event.text.get_string_strip_formatting
+Chat.say("pong") if message.include?("!ping")
+```
+  </TabItem>
+</Tabs>
 
 `getStringStripFormatting()` drops the color codes so you match on plain text. The reply doesn't contain the trigger word, which matters: a reply that matches your own check would answer itself forever. Mind your server's rules about automated chat.
 
@@ -24,6 +34,8 @@ if (message.includes("!ping")) {
 
 Register as a service (see [services](/JSMacros/guides/services/)). It draws your block position in the top left corner.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 JsMacros.assertEvent(event, "Service");
 
@@ -44,6 +56,32 @@ JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
 
 event.unregisterOnStop(false, overlay);
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+JsMacros.assert_event(event, "Service")
+
+overlay = Hud.create_draw2_d
+label = nil
+
+on_init = proc do
+  label = overlay.add_text("", 2, 2, 0xFFFFFF, true)
+end
+overlay.set_on_init(JavaWrapper.method_to_java(on_init.method(:call)))
+overlay.register
+
+on_tick = proc do
+  player = Player.get_player
+  if player && label
+    label.set_text("#{player.get_x.floor} #{player.get_y.floor} #{player.get_z.floor}")
+  end
+end
+JsMacros.on("Tick", JavaWrapper.method_to_java(on_tick.method(:call)))
+
+event.unregister_on_stop(false, overlay)
+```
+  </TabItem>
+</Tabs>
 
 `Player.getPlayer()` returns `null` when you aren't in a world, so the tick handler checks for it. Stopping the service removes the overlay and the tick listener.
 
@@ -51,6 +89,8 @@ event.unregisterOnStop(false, overlay);
 
 Bind to a key on the Keys tab, as key press. The first press starts holding forward, the next press stops it.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const name = "AutoWalk";
 
@@ -64,6 +104,23 @@ if (GlobalVars.toggleBoolean(name)) {
     Chat.actionbar("auto walk off");
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+name = "AutoWalk"
+
+if GlobalVars.toggle_boolean(name)
+  Chat.actionbar("auto walk on")
+  KeyBind.press_key("key.keyboard.w")
+  while GlobalVars.get_boolean(name)
+    Client.wait_tick
+  end
+  KeyBind.release_key("key.keyboard.w")
+  Chat.actionbar("auto walk off")
+end
+```
+  </TabItem>
+</Tabs>
 
 Each key press starts a new run of the script. The new run flips the shared flag in [`GlobalVars`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/). If it turned the flag on, it holds the key and waits tick by tick. If it turned it off, it skips the block and ends, and the first run notices the flag change, releases the key and ends too. Swap the body of the loop for whatever you want repeated, and use `Client.waitTick(20)` for once a second. If you stop the script from the hub while the key is held, release the key yourself.
 
@@ -71,12 +128,24 @@ Each key press starts a new run of the script. The new run flips the shared flag
 
 Bind to the `HealthChange` event.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 if (event.change < 0 && event.health <= 6) {
     Chat.actionbar("Low health: " + event.health);
     Chat.toast("Low health", event.health + " left");
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+if event.change < 0 && event.health <= 6
+  Chat.actionbar("Low health: #{event.health}")
+  Chat.toast("Low health", "#{event.health} left")
+end
+```
+  </TabItem>
+</Tabs>
 
 Health is in half hearts, so 6 is three hearts. `change` is negative when you took damage, which keeps the warning from firing while you heal.
 
@@ -84,6 +153,8 @@ Health is in half hearts, so 6 is three hearts. `change` is negative when you to
 
 Bind to the `ContainerUpdate` event, which fires when the server sends a container's full contents.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const items = event.inventory.getItems("container");
 if (items.size() > 0) {
@@ -94,6 +165,19 @@ if (items.size() > 0) {
     }
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+items = event.inventory.get_items("container")
+if items.size > 0
+  Chat.log("#{event.inventory.get_container_title}: #{items.size} stacks")
+  items.each do |item|
+    Chat.log("#{item.get_count}x #{item.get_item_id}")
+  end
+end
+```
+  </TabItem>
+</Tabs>
 
 `getItems("container")` only returns the chest-side slots, so your own inventory isn't listed, and it comes back empty for the plain inventory screen. [`OpenContainer`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventOpenContainer/) carries the same `inventory` field if you only need to know that a container opened.
 
@@ -101,11 +185,22 @@ if (items.size() > 0) {
 
 Bind to the `SendMessage` event and turn on **joined**, since the game has to wait for the script to see the changed text.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 if (event.message.includes(":shrug:")) {
     event.message = event.message.replace(":shrug:", "¯\\_(ツ)_/¯");
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+if event.message.include?(":shrug:")
+  event.message = event.message.sub(":shrug:", '¯\_(ツ)_/¯')
+end
+```
+  </TabItem>
+</Tabs>
 
 The game reads `event.message` right after firing the event, so a script that isn't joined changes it too late. Call `event.cancel()` instead of editing to stop a message from being sent.
 
@@ -113,6 +208,8 @@ The game reads `event.message` right after firing the event, so a script that is
 
 Bind to the `ItemPickup` event. This uses `GlobalVars` to keep a running count across runs of the script.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 if (GlobalVars.getInt("pickups") === null) {
     GlobalVars.putInt("pickups", 0);
@@ -120,5 +217,16 @@ if (GlobalVars.getInt("pickups") === null) {
 const count = GlobalVars.incrementAndGetInt("pickups");
 Chat.actionbar(count + " pickups, last: " + event.item.getItemId());
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+if GlobalVars.get_int("pickups").nil?
+  GlobalVars.put_int("pickups", 0)
+end
+count = GlobalVars.increment_and_get_int("pickups")
+Chat.actionbar("#{count} pickups, last: #{event.item.get_item_id}")
+```
+  </TabItem>
+</Tabs>
 
 The count resets when the game closes. Other scripts can read it with `GlobalVars.getInt("pickups")`.

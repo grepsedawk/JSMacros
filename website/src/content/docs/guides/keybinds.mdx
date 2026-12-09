@@ -3,7 +3,7 @@ title: Keybinds and input
 description: Run scripts from keys and mouse buttons, press keys from a script, and read key events.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Input goes in two directions. A key or mouse button can start a script, and a script can press keys for you. Both use the same key names, so those come first.
 
@@ -33,6 +33,8 @@ A script started this way receives an [EventKey](/JSMacros/api/xyz/wagyourtail/j
 
 With `KEY_BOTH` you tell the two apart with `event.action`:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 if (event.action === 1) {
     Chat.log("down: " + event.key);
@@ -40,6 +42,17 @@ if (event.action === 1) {
     Chat.log("up: " + event.key);
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+if event.action == 1
+  Chat.log("down: #{event.key}")
+else
+  Chat.log("up: #{event.key}")
+end
+```
+  </TabItem>
+</Tabs>
 
 Key repeat (holding a key down) is ignored, so you get 1 press and 1 release per physical press.
 
@@ -47,6 +60,8 @@ Key repeat (holding a key down) is ignored, so you get 1 press and 1 release per
 
 If you want all keys instead of one binding, listen for the `Key` event from a script that stays running (a [service](/JSMacros/guides/services/) is the usual place). See the [events guide](/JSMacros/guides/events/) for how listeners work.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 JsMacros.on("Key", JavaWrapper.methodToJava((e) => {
     if (e.action === 1 && e.key === "key.keyboard.j") {
@@ -54,6 +69,18 @@ JsMacros.on("Key", JavaWrapper.methodToJava((e) => {
     }
 }));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+def on_key(e)
+  if e.action == 1 && e.key == "key.keyboard.j"
+    Chat.log("j was pressed")
+  end
+end
+JsMacros.on("Key", JavaWrapper.method_to_java(method(:on_key)))
+```
+  </TabItem>
+</Tabs>
 
 `Key` is cancellable, so `e.cancel()` stops Minecraft from seeing the key. The game checks for the cancel right after it triggers the event, so the listener has to be joined (see [threads and ticks](/JSMacros/guides/threads-and-ticks/)) or the cancel can land too late.
 
@@ -73,21 +100,43 @@ There are also `pressKeyBind`, `releaseKeyBind`, `pressKey` and `releaseKey`, wh
 
 Holding forward for 2 seconds, like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 KeyBind.keyBind("key.forward", true);
 Client.waitTick(40);
 KeyBind.keyBind("key.forward", false);
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+KeyBind.key_bind("key.forward", true)
+Client.wait_tick(40)
+KeyBind.key_bind("key.forward", false)
+```
+  </TabItem>
+</Tabs>
 
 The first line presses the control and the third releases it. In between, the key stays held until you release it, so always pair a press with a release. Passing `true` also registers a click, which is what makes single-press controls like attack and use fire.
 
 `KeyBind.getPressedKeys()` returns the set of key names currently down, whether they were pressed on the keyboard or by a script:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 if (KeyBind.getPressedKeys().contains("key.keyboard.left.shift")) {
     Chat.log("shift is held");
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+if KeyBind.get_pressed_keys.contains("key.keyboard.left.shift")
+  Chat.log("shift is held")
+end
+```
+  </TabItem>
+</Tabs>
 
 To change a binding (this edits the player's actual controls, so use it carefully), `KeyBind.setKeyBind("key.jump", "key.keyboard.j")`. Pass `null` as the key to unbind.
 
@@ -103,10 +152,21 @@ Whether a given press does anything while a screen is open is up to Minecraft. M
 
 If you want to move the player rather than press keys, `Player` can queue [PlayerInput](/JSMacros/api/xyz/wagyourtail/jsmacros/api/PlayerInput/) objects (forward and sideways movement, yaw, pitch, jumping, sneaking, sprinting) that are applied one per tick through [MovementQueue](/JSMacros/api/xyz/wagyourtail/jsmacros/client/movement/MovementQueue/). The relevant calls on [Player](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FPlayer/) are `createPlayerInput(...)`, `getCurrentPlayerInput()`, `addInput(input)`, `addInputs(inputs)`, `clearInputs()` and `predictInput(input)`. For example, walking forward and jumping for 10 ticks:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 for (let i = 0; i < 10; i++) {
     Player.addInput(Player.createPlayerInput(1, 0, Player.getPlayer().getYaw(), 0, true, false, false));
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+10.times do
+  Player.add_input(Player.create_player_input(1, 0, Player.get_player.get_yaw, 0, true, false, false))
+end
+```
+  </TabItem>
+</Tabs>
 
 The arguments to `createPlayerInput` are forward, sideways, yaw, pitch, jumping, sneaking, sprinting. This snippet has not been run in game, so check the behavior you need before relying on it.

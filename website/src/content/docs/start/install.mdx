@@ -5,17 +5,18 @@ description: Download the right jar for your Minecraft version, drop it in mods,
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-JsMacros Reloaded runs on Fabric only. Release 2.2.2 needs [Fabric Loader](https://fabricmc.net/use/) 0.19.3 or newer for Minecraft 26.1 and 26.2, or 0.19.5 or newer for Minecraft 26.3. Its `fabric.mod.json` does not declare Fabric API as a dependency.
+JsMacros Reloaded runs on Fabric only. Release 2.3.0 needs [Fabric Loader](https://fabricmc.net/use/). The minimum version for each jar is listed below. Its `fabric.mod.json` does not declare Fabric API as a dependency.
 
 ## Pick a jar
 
-Release 2.2.2 (2026-11-24) ships one jar per Minecraft version:
+Release 2.3.0 (2026-12-09) adds Minecraft 26.4 and ships these jars:
 
-| Minecraft | File |
-| --- | --- |
-| 26.1 to 26.1.2 | `jsmacros-26.1-2.2.2-fabric.jar` |
-| 26.2 | `jsmacros-26.2-2.2.2-fabric.jar` |
-| 26.3 | `jsmacros-26.3-2.2.2-fabric.jar` |
+| Minecraft | File | Fabric Loader minimum |
+| --- | --- | --- |
+| 26.1, 26.1.1, 26.1.2 | `jsmacros-26.1-2.3.0-fabric.jar` | 0.19.3 |
+| 26.2 | `jsmacros-26.2-2.3.0-fabric.jar` | 0.19.3 |
+| 26.3 | `jsmacros-26.3-2.3.0-fabric.jar` | 0.19.5 |
+| 26.4 | `jsmacros-26.4-2.3.0-fabric.jar` | 0.20.1 |
 
 Download them from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releases) or from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded). The release also includes `jsmacros-python-extension.jar`, covered below.
 
@@ -26,6 +27,8 @@ Download them from [GitHub Releases](https://github.com/grepsedawk/JSMacros/rele
 3. Start the game. Press `K` to open the macro hub (you can rebind it in Controls), or open it from Mod Menu if you have that installed.
 
 </Steps>
+
+Mod Menu has no Minecraft 26.4 build yet. Its config button will be available once a compatible build is released; use `K` to open the hub in the meantime.
 
 The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `config/jsMacros/Macros/`, and the [hub](/JSMacros/start/hub/) has an Open Folder button in its file picker that takes you there.
 
@@ -42,6 +45,14 @@ Language extensions can also be dropped into `config/jsMacros/Extensions/` as ja
 
 Swap the old jar in `mods` for the new one. Your `config/jsMacros/` folder (scripts, profiles, settings) is left alone. Use the jar that matches your Minecraft version, since each release builds one per version.
 
-<Aside type="note">
-The `main` branch of the repo is a few versions behind the release line, so build from a release tag if you compile it yourself. See [building from source](/JSMacros/project/building/).
+Release 2.3.0 fixes `AdvancementHelper.getRecipes()` throwing `ClassCastException` on Minecraft 26.1 and 26.2. On 26.1, item cooldowns now use item ids.
+
+## Minecraft version differences
+
+<Aside type="caution">
+Minecraft 26.3 and later no longer send full brewing recipes to multiplayer clients. Exact recipe checks and potion previews in `BrewingStandInventory` throw `UnsupportedOperationException` on remote servers when the answer cannot be determined from synced data. Single-player uses the integrated server's recipes.
+
+`FurnaceInventory.getFuelValues()` also throws `UnsupportedOperationException` on 26.3 and later because fuel durations depend on server-context item components. Fuel eligibility checks and the open furnace's synced timing methods still work.
 </Aside>
+
+To compile a specific release yourself, check out its tag. See [building from source](/JSMacros/project/building/).

@@ -3,37 +3,43 @@ title: Building from source
 description: Build the mod, run a dev client, generate the API docs and build this site.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
 You need a JDK to launch Gradle (21 works), and the build uses a JDK 25 toolchain. Gradle provisions that toolchain if it cannot find one.
 
 ```sh
 git clone https://github.com/grepsedawk/JSMacros
 cd JSMacros
+git checkout v2.3.0
 ./gradlew build            # compile and assemble the jars
 ./gradlew fabricRunClient  # launch a dev Minecraft client with the mod loaded
-./gradlew createDist       # build the distributable jars into dist/
+./gradlew createDist       # build the distributable jars into dist/26.4/
 ```
 
-JUnit tests live in `extension/src/test`, `extension/graal/js/src/test` and `extension/graal/python/src/test`. Run them with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`. Use `fabricRunClient` for an in-game smoke test. CI runs `createDist` on every push to `main` or `reloaded-canonical`.
+## Minecraft profiles
 
-<Aside type="note">
-`main` currently targets Minecraft 26.2 at mod version 2.1.0. Released builds for other Minecraft versions come from release tags, so check out the tag you want to build.
-</Aside>
+Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3` or `26.4`. The default is `26.4`. The 26.1 profile covers Minecraft 26.1, 26.1.1 and 26.1.2. Each profile writes build products to `build/<profile>/` and distributable jars and docs to `dist/<profile>/`.
+
+```sh
+./gradlew check createDist checkProfileArtifacts -PmcProfile=26.2
+./gradlew fabricRunClient -PmcProfile=26.2
+```
+
+JUnit tests live in `extension/src/test`, `extension/graal/js/src/test` and `extension/graal/python/src/test`. Run them with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`. Use `fabricRunClient` with the profile you are changing for an in-game smoke test.
+
+CI runs `check createDist checkProfileArtifacts` for all 4 profiles on pushes and pull requests. Those checks do not replace an in-game smoke test.
 
 ## Generating the API docs
 
 The generated reference (HTML, TypeScript headers and Python stubs) is assembled by three Gradle tasks:
 
 ```sh
-./gradlew copyWebDoc copyTSDoc copyPyDoc
+./gradlew copyWebDoc copyTSDoc copyPyDoc -PmcProfile=26.4
 ```
 
-They copy the files under `docs/web`, `docs/typescript` and `docs/python` into `build/docs/`, and `createDist` bundles them with the jars.
+These tasks generate the API from the selected profile's source and copy supporting files from `docs/web`, `docs/typescript` and `docs/python` into `build/<profile>/docs/`. With the default profile, the output is `build/26.4/docs/`. `createDist` copies those docs alongside the jars in `dist/<profile>/`.
 
 ## Building this site
 
-The site is Astro Starlight in `website/`. Its API pages are built from the generated HTML in `build/docs/web/<version>/` (it picks the highest version folder). Point it somewhere else with `JSMACROS_API_DIR`.
+The site is Astro Starlight in `website/`. Its API pages use the generated HTML under `build/<profile>/docs/web/`. It picks the highest available profile, then the highest mod version folder within it. Point it somewhere else with `JSMACROS_API_DIR`.
 
 ```sh
 cd website
@@ -41,14 +47,14 @@ npm ci
 npm run build
 ```
 
-Set the variable for a build against another location, like so:
+Set the variable for a build against a specific profile, like so:
 
 ```sh
-JSMACROS_API_DIR=/path/to/docs/web npm run build
+JSMACROS_API_DIR=../build/26.4/docs/web npm run build
 ```
 
 `npm run dev` serves it locally with reloads.
 
 ## Releases
 
-A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z+<mc>`, for example `v2.2.2+26.3`. The workflow strips the `+<mc>` part to get the mod version, runs `./gradlew createDist`, attaches the jars to the release and publishes to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
+A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`, for example `v2.3.0`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, attaches one main jar per profile and one shared Python extension jar to the release, and publishes the main jars to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.

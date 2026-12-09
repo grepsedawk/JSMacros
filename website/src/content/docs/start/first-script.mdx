@@ -3,14 +3,16 @@ title: Your first script
 description: Write a script, bind it to a key in the hub, and run it.
 ---
 
-import { Steps, Aside } from '@astrojs/starlight/components';
+import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 A script is a file in `config/jsMacros/Macros/`. The mod does nothing with it until you bind it to a trigger in the [hub](/JSMacros/start/hub/): a key, or an event.
 
 ## Write it
 
-Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` (if you leave off the extension, the mod adds the default one for your highest priority language). Then press Edit to open the built-in editor and paste this in, like so:
+Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` for JavaScript or `toggle.rb` for [Ruby](/JSMacros/languages/ruby/) (if you leave off the extension, the mod adds the default one for your highest priority language). Then press Edit to open the built-in editor and paste this in, like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const name = "ToggleScript";
 const enabled = GlobalVars.toggleBoolean(name);
@@ -21,6 +23,20 @@ while (GlobalVars.getBoolean(name)) {
     Client.waitTick(20);
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+name = "ToggleScript"
+enabled = GlobalVars.toggle_boolean(name)
+Chat.log(name + (enabled ? " enabled" : " disabled"))
+
+while GlobalVars.get_boolean(name)
+  Chat.log("do stuff here...")
+  Client.wait_tick(20)
+end
+```
+  </TabItem>
+</Tabs>
 
 Save with the Save button or `Ctrl+S`.
 

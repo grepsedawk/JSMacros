@@ -56,6 +56,8 @@ while (GlobalVars.getBoolean(name)) {
 
 `GlobalVars` keeps the flag between runs, so pressing the key again stops the loop. The [docs](https://grepsedawk.github.io/JSMacros/) walk through events, threads, services, rendering and the full API from there.
 
+See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/install/#minecraft-version-differences) for 26.3+ brewing and furnace API limits, and [surfaces](https://grepsedawk.github.io/JSMacros/guides/rendering/#surfaces) for depth-tested layering.
+
 ## Languages
 
 - **JavaScript** runs on GraalJS and ships with the mod.
@@ -71,7 +73,7 @@ You need a JDK to launch Gradle (21 works) and the build utilizes a JDK 25 toolc
 ```sh
 ./gradlew build            # compile and assemble the jars
 ./gradlew fabricRunClient  # launch a dev Minecraft client with the mod loaded
-./gradlew createDist       # build the distributable jars (what CI runs)
+./gradlew createDist       # build the distributable jars
 ```
 
 The build has one target per jar group in the table above. Select one with `-PmcProfile`; omitting it selects 26.4. Each target writes its build products to `build/<profile>` and its distributable jars to `dist/<profile>`.
@@ -79,6 +81,8 @@ The build has one target per jar group in the table above. Select one with `-Pmc
 ```sh
 ./gradlew check createDist checkProfileArtifacts -PmcProfile=<profile>
 ```
+
+Run the extension tests on their own with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`.
 
 The 26.1 target packages the 26.1, 26.1.1 and 26.1.2 compatibility group. These are build targets, not a claim that every target has passed a client smoke test. CI runs the extension tests, packages every target, and checks the resulting artifacts on pushes and pull requests. Run `fabricRunClient` against the target you are changing for the graphical smoke test.
 
@@ -104,10 +108,6 @@ cd website && npm install && npm run dev
 
 Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, attaches one main jar per compatibility group, and publishes the corresponding Modrinth versions. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
 
-## Credits
-
-Fork of [JsMacros](https://github.com/wagyourtail/JsMacros) by WagYourTail. The Minecraft 26.1 port is based on work by Pablete1234, and the rendering subsystem is by Jack Manning.
-
 ## License
 
-[MPL-2.0](LICENSE)
+Fork of [wagyourtail/JsMacros](https://github.com/wagyourtail/JsMacros), licensed [MPL-2.0](LICENSE).

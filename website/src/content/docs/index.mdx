@@ -19,12 +19,14 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
 
 JsMacros Reloaded is a Fabric mod that runs scripts inside your Minecraft client. A script can react to events (chat messages, ticks, key presses, packets), read the world and the player, draw on the HUD, and send chat or commands. It is a maintained fork of [JsMacros](https://github.com/wagyourtail/JsMacros) for current Minecraft versions.
 
 Here is a script that toggles a loop each time you press its key, like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const name = "ToggleScript";
 const enabled = GlobalVars.toggleBoolean(name);
@@ -35,6 +37,20 @@ while (GlobalVars.getBoolean(name)) {
     Client.waitTick(20);
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+name = "ToggleScript"
+enabled = GlobalVars.toggle_boolean(name)
+Chat.log(name + (enabled ? " enabled" : " disabled"))
+
+while GlobalVars.get_boolean(name)
+  Chat.log("do stuff here...")
+  Client.wait_tick(20)
+end
+```
+  </TabItem>
+</Tabs>
 
 [GlobalVars](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) keeps the flag between runs, [Chat](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FChat/) prints to your chat window, and [Client.waitTick](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FClient/) pauses the script for 20 ticks (about a second). The [first script walkthrough](/JSMacros/start/first-script/) shows how to bind it to a key.
 
@@ -65,4 +81,4 @@ while (GlobalVars.getBoolean(name)) {
 
 ## Where this came from
 
-JsMacros was created by WagYourTail and is licensed MPL-2.0. This fork's Minecraft 26.1 port builds on work by Pablete1234, and the rendering subsystem is by Jack Manning. [JsMacrosCE](https://github.com/JsMacrosCE/JsMacros) is a related fork. More on the [about page](/JSMacros/project/about/).
+JsMacros Reloaded is a fork of [wagyourtail/JsMacros](https://github.com/wagyourtail/JsMacros), licensed MPL-2.0. More on the [about page](/JSMacros/project/about/).

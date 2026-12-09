@@ -3,6 +3,8 @@ title: Threads and ticks
 description: How scripts are scheduled, how to wait without freezing the game, how to run code on the main thread, and how to share state or stop a script.
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
 Every time a script runs, it gets its own thread from a pool, separate from the game's main thread. That is why a script can loop and sleep without freezing the game. It is also why a few things behave differently from what you might expect.
 
 ## Waiting
@@ -14,11 +16,22 @@ Two functions pause your script:
 
 Prefer ticks when you are reading or changing game state, since nothing in the game changes between ticks. There is no built-in "wait until" helper. Write the loop yourself:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 while (Player.getPlayer().isOnFire()) {
     Client.waitTick();
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+while Player.get_player.is_on_fire
+  Client.wait_tick
+end
+```
+  </TabItem>
+</Tabs>
 
 Both calls throw if the script is stopped while it waits. You normally never catch that, the script just ends.
 
@@ -32,11 +45,23 @@ The game's main thread draws frames and ticks the world. Many calls work fine fr
 
 When you need to run your own code there, use `Client.runOnMainThread`:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 Client.runOnMainThread(JavaWrapper.methodToJava(() => {
     Chat.log("on the main thread");
 }));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+def on_main_thread
+  Chat.log("on the main thread")
+end
+Client.run_on_main_thread(JavaWrapper.method_to_java(method(:on_main_thread)))
+```
+  </TabItem>
+</Tabs>
 
 By default the call queues the work and returns right away. To wait until it has run, pass all three arguments: `Client.runOnMainThread(callback, true, 1000)`, where the last number is the watchdog time in ms. There is no two-argument form that waits, `(callback, 1000)` only changes the watchdog time. The watchdog stops the script if the main-thread work takes longer than that, the default is the max joined lock time from Settings. Called from the main thread already, it just runs.
 
@@ -58,11 +83,22 @@ Two ways out. Leave the script non-joined if it doesn't need to change the event
 
 Each script run has its own variables, and they disappear when it ends. [`GlobalVars`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) is a store that all scripts share until the game closes:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 GlobalVars.putInt("kills", 0);
 GlobalVars.incrementAndGetInt("kills");
 const kills = GlobalVars.getInt("kills");
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+GlobalVars.put_int("kills", 0)
+GlobalVars.increment_and_get_int("kills")
+kills = GlobalVars.get_int("kills")
+```
+  </TabItem>
+</Tabs>
 
 There are typed put and get pairs for `Int`, `String`, `Double` and `Boolean`, plus `putObject` and `getObject`. `getType(name)` tells you what is stored, `toggleBoolean(name)` flips a boolean (creating it as `true` if it was missing) and returns the new value, and `remove(name)` deletes a key. A typed getter returns `null` if the key holds a different type.
 

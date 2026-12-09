@@ -27,11 +27,11 @@ Download [`jsmacros-typescript.zip`](/JSMacros/downloads/jsmacros-typescript.zip
 - `Graal.d.ts`: the `Java`, `Polyglot`, `Packages`, `console` and `require` globals that GraalJS provides.
 - `Minecraft.d.ts`, `McIdsAndEnums.d.ts`, `Structure.d.ts`, `WorldScannerBuilder.d.ts`: Minecraft package stubs and the id and enum fallbacks.
 
-To generate them yourself, run `./gradlew copyTSDoc` in the mod's source and look under `build/docs/typescript/`. See [building](/JSMacros/project/building/).
+To generate them yourself, run `./gradlew copyTSDoc` in the mod's source and look under `build/26.4/docs/typescript/`. These paths use the default Minecraft profile, 26.4; pass `-PmcProfile=26.1`, `26.2` or `26.3` to generate docs for another profile under `build/<profile>/docs/`. See [building](/JSMacros/project/building/).
 
 ### tsconfig.json
 
-The `tsconfig.json` in the repository's `docs/typescript/` folder has `outDir` and `skipLibCheck` written outside `compilerOptions` at the bottom, where TypeScript ignores them. This one has them in the right place, and compiles the headers plus a script cleanly (checked with `tsc` on the generated 2.1.0 headers):
+Use this `tsconfig.json` with the folder layout below:
 
 ```json
 {
@@ -58,7 +58,7 @@ my-scripts/
   scripts/      (your .ts files)
 ```
 
-Write TypeScript in `scripts/`, run `npx tsc`, and copy or point the output (`out/`) at your `Macros` folder. A script like this type-checks:
+Write TypeScript in `scripts/`, run `npx tsc`, and copy or point the output (`out/`) at your `Macros` folder. Event parameters can be typed with the `Events` namespace from the headers, like so:
 
 ```ts
 JsMacros.once("Tick", JavaWrapper.methodToJava((e: Events.Tick) => {
@@ -66,17 +66,19 @@ JsMacros.once("Tick", JavaWrapper.methodToJava((e: Events.Tick) => {
 }));
 ```
 
+Ruby has no typings; it uses the same API in snake_case, covered on the [Ruby page](/JSMacros/languages/ruby/).
+
 <Aside type="note">
 Files with no `import` or `export` are global scripts to TypeScript, so top-level `const` names are shared across every file in the project and can clash. Wrap one file's code in a block or function if the editor complains about redeclared names.
 </Aside>
 
 <Aside type="caution">
-The typings are generated per mod version. A `.d.ts` from 2.1.0 will not know about events or methods added later, and the Minecraft class stubs are loose (`Packages.net.minecraft` is mostly `any`).
+The typings are generated per mod version. Older `.d.ts` files will not know about events or methods added later, and the Minecraft class stubs are loose (`Packages.net.minecraft` is mostly `any`).
 </Aside>
 
 ## Python
 
-Python autocomplete comes from `JsMacrosAC`, a package of generated stubs. Download [`jsmacros-python-stubs.zip`](/JSMacros/downloads/jsmacros-python-stubs.zip) or generate it with `./gradlew copyPyDoc` (output in `build/docs/python/`, with a `setup.py` for `pip install`).
+Python autocomplete comes from `JsMacrosAC`, a package of generated stubs. Download [`jsmacros-python-stubs.zip`](/JSMacros/downloads/jsmacros-python-stubs.zip) or generate it with `./gradlew copyPyDoc` (output in `build/26.4/docs/python/`, with a `setup.py` for `pip install`).
 
 <Aside type="caution">
 The stubs exist only so your IDE can see the API. They are not a runtime package, and importing them in a real script crashes it.
