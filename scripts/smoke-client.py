@@ -509,7 +509,7 @@ def prepare(args: argparse.Namespace) -> tuple[list[str], Path]:
 def main() -> int:
     global CACHE_SOURCES
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", required=True, help="Version profile, such as 26.1")
+    parser.add_argument("--profile", help="Version profile, such as 26.1; derived from --minecraft-version when omitted")
     parser.add_argument("--minecraft-version", required=True)
     parser.add_argument("--jar", help="Packaged mod jar; defaults to the sole dist/<profile> jar")
     parser.add_argument("--prepare-only", action="store_true", help="Prepare and print the command without launching")

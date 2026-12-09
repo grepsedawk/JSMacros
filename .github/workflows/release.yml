@@ -8,43 +8,19 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Minecraft ${{ matrix.profile }}
+  version:
+    name: Resolve channel and version from tag
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: ['26.1', '26.2', '26.3']
-    env:
-      MODRINTH_PROJECT: XcnNwheM
+    outputs:
+      channel: ${{ steps.ver.outputs.channel }}
+      mod_version: ${{ steps.ver.outputs.mod_version }}
     steps:
-      - uses: actions/checkout@v4
-
-      # Gradle launches on JDK 21 and uses the JDK 25 toolchain for Minecraft.
-      - name: Set up JDK 25 (toolchain)
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '25'
-
-      - name: Set up JDK 21 (Gradle launcher)
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-          cache: 'gradle'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
-        with:
-          cache-overwrite-existing: true
-
-      - name: Resolve channel and version from tag
-        id: ver
+      - id: ver
         shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.release.tag_name }}"
           VER="${TAG#v}"
           VER="${VER%%+*}" # Preserve compatibility with vX.Y.Z+<mc> tags.
           case "$VER" in
@@ -52,22 +28,47 @@ jobs:
             *-*) CHANNEL=beta ;;
             *) CHANNEL=release ;;
           esac
-          MODVER=$(./gradlew -q printVersion \
-            -PmcProfile=${{ matrix.profile }} \
-            -Pchannel="$CHANNEL" \
-            -Pmod_version="$VER" | tail -1 | tr -d '\n\r')
           {
-            echo "tag=$TAG"
             echo "channel=$CHANNEL"
-            echo "mod_version=$MODVER"
+            echo "mod_version=$VER"
           } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build Minecraft ${{ matrix.profile }}
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ['26.1', '26.2', '26.3', '26.4']
+    env:
+      MODRINTH_PROJECT: XcnNwheM
+      CHANNEL: ${{ needs.version.outputs.channel }}
+      MOD_VERSION: ${{ needs.version.outputs.mod_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gradle launches on JDK 21 (listed last, so it becomes JAVA_HOME) and uses the JDK 25 toolchain.
+      - name: Set up JDK 25 (toolchain) and JDK 21 (Gradle launcher)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: |
+            25
+            21
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-overwrite-existing: true
 
       - name: Test and package
         run: |
           ./gradlew check createDist checkProfileArtifacts \
             -PmcProfile=${{ matrix.profile }} \
-            -Pchannel=${{ steps.ver.outputs.channel }} \
-            -Pmod_version=${{ steps.ver.outputs.mod_version }}
+            -Pchannel="$CHANNEL" \
+            -Pmod_version="$MOD_VERSION"
 
       - name: Upload profile artifacts
         uses: actions/upload-artifact@v4
@@ -80,7 +81,7 @@ jobs:
     name: Upload release assets
     permissions:
       contents: write
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     steps:
       - name: Download profile artifacts
@@ -89,77 +90,66 @@ jobs:
           pattern: jars-*
           path: release-artifacts
 
-      - name: Collect main jars and deduplicate Python extension
-        id: assets
+      - name: Collect main jars and one Python extension jar
         shell: bash
         env:
-          V: ${{ github.event.release.tag_name }}
+          V: ${{ needs.version.outputs.mod_version }}
         run: |
           set -euo pipefail
-          V="${V#v}"
-          V="${V%%+*}"
+          shopt -s nullglob
           mkdir release-assets
-          for PROFILE in 26.1 26.2 26.3; do
-            PRIMARY=$(find "release-artifacts/jars-$PROFILE" -type f -name "jsmacros-$PROFILE-$V*.jar" ! -name '*-extension*.jar' -print)
-            PRIMARY_COUNT=$(printf '%s\n' "$PRIMARY" | awk 'NF { count++ } END { print count + 0 }')
-            if [ "$PRIMARY_COUNT" -ne 1 ]; then
-              echo "::error::Expected one main jar for $PROFILE, found $PRIMARY_COUNT"
+          PYTHON_JARS=()
+          for PROFILE in 26.1 26.2 26.3 26.4; do
+            DIR="release-artifacts/jars-$PROFILE/"
+            MAIN=("$DIR"jsmacros-"$PROFILE"-"$V"*.jar)
+            PYTHON=("$DIR"*python*-extension*.jar)
+            if [ "${#MAIN[@]}" -ne 1 ] || [ "${#PYTHON[@]}" -ne 1 ]; then
+              echo "::error::Expected one main jar and one Python extension jar for $PROFILE, found ${#MAIN[@]} and ${#PYTHON[@]}"
               exit 1
             fi
-            cp "$PRIMARY" release-assets/
-
-            PYTHON=$(find "release-artifacts/jars-$PROFILE" -type f -name '*python*-extension*.jar' -print)
-            PYTHON_COUNT=$(printf '%s\n' "$PYTHON" | awk 'NF { count++ } END { print count + 0 }')
-            if [ "$PYTHON_COUNT" -ne 1 ]; then
-              echo "::error::Expected one Python extension jar for $PROFILE, found $PYTHON_COUNT"
-              exit 1
-            fi
-            printf '%s\t%s\n' "$PROFILE" "$PYTHON" >> python-jars.tsv
+            cp "${MAIN[0]}" release-assets/
+            PYTHON_JARS+=("${PYTHON[0]}")
           done
 
-          if [ "$(cut -f2 python-jars.tsv | xargs shasum -a 256 | awk '{print $1}' | sort -u | wc -l | tr -d ' ')" -eq 1 ]; then
-            cp "$(awk -F '\t' 'NR == 1 { print $2 }' python-jars.tsv)" release-assets/
-          else
-            while IFS=$'\t' read -r PROFILE JAR; do
-              BASENAME=$(basename "$JAR" .jar)
-              cp "$JAR" "release-assets/$BASENAME-$PROFILE.jar"
-            done < python-jars.tsv
+          if [ "$(shasum -a 256 "${PYTHON_JARS[@]}" | cut -d ' ' -f 1 | sort -u | wc -l)" -ne 1 ]; then
+            echo "::error::The Python extension jars differ between profiles"
+            exit 1
           fi
+          cp "${PYTHON_JARS[0]}" release-assets/
 
-          find release-assets -maxdepth 1 -type f -name '*.jar' -print | sort
+          ls -1 release-assets
 
       - name: Upload jars to the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
         shell: bash
-        run: gh release upload "${{ github.event.release.tag_name }}" release-assets/*.jar --clobber
+        run: gh release upload "$TAG" release-assets/*.jar --clobber
 
   publish-modrinth:
     name: Publish Minecraft ${{ matrix.profile }} to Modrinth
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        profile: ['26.1', '26.2', '26.3']
+        profile: ['26.1', '26.2', '26.3', '26.4']
     env:
       MODRINTH_PROJECT: XcnNwheM
       MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+      MOD_VERSION: ${{ needs.version.outputs.mod_version }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 25 (toolchain)
+      - name: Set up JDK 25 (toolchain) and JDK 21 (Gradle launcher)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '25'
-
-      - name: Set up JDK 21 (Gradle launcher)
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
+          java-version: |
+            25
+            21
           cache: 'gradle'
 
       - name: Setup Gradle
@@ -167,50 +157,28 @@ jobs:
         with:
           cache-overwrite-existing: true
 
-      - name: Resolve channel and version from tag
-        id: ver
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="${{ github.event.release.tag_name }}"
-          VER="${TAG#v}"
-          VER="${VER%%+*}"
-          case "$VER" in
-            *-alpha*) CHANNEL=alpha ;;
-            *-*) CHANNEL=beta ;;
-            *) CHANNEL=release ;;
-          esac
-          MODVER=$(./gradlew -q printVersion \
-            -PmcProfile=${{ matrix.profile }} \
-            -Pchannel="$CHANNEL" \
-            -Pmod_version="$VER" | tail -1 | tr -d '\n\r')
-          {
-            echo "channel=$CHANNEL"
-            echo "mod_version=$MODVER"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Publish the compatibility group
         if: env.MODRINTH_TOKEN != ''
         run: |
           ./gradlew publishMods \
             -PmcProfile=${{ matrix.profile }} \
-            -Pchannel=${{ steps.ver.outputs.channel }} \
-            -Pmod_version=${{ steps.ver.outputs.mod_version }}
+            -Pchannel="$CHANNEL" \
+            -Pmod_version="$MOD_VERSION"
 
       # mod-publish-plugin cannot set the environment field per version.
       - name: Mark the exact Modrinth version as client-side
         if: env.MODRINTH_TOKEN != ''
         shell: bash
         env:
-          V: ${{ steps.ver.outputs.mod_version }}
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
-          VERSION_NUMBER="$V+$PROFILE-fabric"
-          export VERSION_NUMBER
+          VERSION_NUMBER="$MOD_VERSION+$PROFILE-fabric"
           VID=$(curl -fsS -H "Authorization: $MODRINTH_TOKEN" \
                 "https://api.modrinth.com/v3/project/$MODRINTH_PROJECT/version" \
-            | python3 -c "import json, os, sys; versions=json.load(sys.stdin); target=os.environ['VERSION_NUMBER']; matches=[version['id'] for version in versions if version['version_number'] == target]; assert len(matches) == 1, f'expected one Modrinth version for {target}, found {len(matches)}'; print(matches[0])")
+            | jq -r --arg target "$VERSION_NUMBER" \
+              '[.[] | select(.version_number == $target) | .id]
+               | if length == 1 then .[0] else error("expected one Modrinth version for \($target), found \(length)") end')
           curl -fsS -X PATCH \
             -H "Authorization: $MODRINTH_TOKEN" \
             -H "Content-Type: application/json" \

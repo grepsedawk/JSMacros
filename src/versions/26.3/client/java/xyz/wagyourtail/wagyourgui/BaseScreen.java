@@ -17,6 +17,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 import com.mojang.blaze3d.platform.InputConstants;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.wagyourgui.overlays.IOverlayParent;
 import xyz.wagyourtail.wagyourgui.overlays.OverlayContainer;
 
@@ -158,6 +159,10 @@ public abstract class BaseScreen extends Screen implements IOverlayParent {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+        extractScreen(drawContext, mouseX, mouseY, delta);
+    }
+
+    protected void extractScreen(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         if (overlay != null) {
             overlay.render(drawContext, mouseX, mouseY, delta);
         }
@@ -178,13 +183,13 @@ public abstract class BaseScreen extends Screen implements IOverlayParent {
             openParent();
         } else {
             setFocused(null);
-            minecraft.gui.setScreen(null);
+            Mc.setScreen(minecraft, null);
         }
     }
 
     public void openParent() {
         assert minecraft != null;
-        minecraft.gui.setScreen(parent);
+        Mc.setScreen(minecraft, parent);
     }
 
 }

@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 /**
  * @author Etheradon
@@ -744,7 +745,7 @@ public class UniversalBlockStateHelper extends BlockStateHelper {
      * @since 1.8.4
      */
     public String getThickness() {
-        return base.getValue(BlockStateProperties.SPELEOTHEM_THICKNESS).getSerializedName();
+        return Mc.speleothemThickness(base);
     }
 
     /**

@@ -1,19 +1,6 @@
 ## Setting up project
 
-### 1.12 and up
-
-should just work in intellij idea.
-builds with `./gradlew build`, outputs are in `./dist` folder
-
-### 1.8.9
-
-additional step of
-`./gradlew setupdevworkspace`
-and an extra refresh afterward.
-
-### notes
-
-forge sometimes doesn't like working in dev...
+See the [Development section of the README](../README.md#development).
 
 ## PR Guidelines
 

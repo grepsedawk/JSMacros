@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import xyz.wagyourtail.jsmacros.api.math.Pos3D;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
 import xyz.wagyourtail.jsmacros.client.access.IScreenInternal;
+import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.wagyourgui.BaseScreen;
 
@@ -67,7 +68,7 @@ public class ScriptScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractScreen(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         if (bgStyle == 0) {
             this.extractMenuBackground(drawContext);
         }
@@ -76,13 +77,13 @@ public class ScriptScreen extends BaseScreen {
             drawContext.centeredText(this.font, this.title, this.width / 2, 20, 0xFFFFFFFF);
         }
 
-        super.extractRenderState(drawContext, mouseX, mouseY, delta);
+        super.extractScreen(drawContext, mouseX, mouseY, delta);
 
         for (GuiEventListener button : ImmutableList.copyOf(this.children())) {
             if (!(button instanceof Renderable)) {
                 continue;
             }
-            ((Renderable) button).extractRenderState(drawContext, mouseX, mouseY, delta);
+            RenderElement.extractVanilla((Renderable) button, drawContext, mouseX, mouseY, delta);
         }
 
         ((IScreenInternal) this).jsmacros_render(drawContext, mouseX, mouseY, delta);

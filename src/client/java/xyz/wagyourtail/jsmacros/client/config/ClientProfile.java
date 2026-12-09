@@ -99,6 +99,7 @@ import xyz.wagyourtail.jsmacros.client.api.library.impl.FPositionCommon;
 import xyz.wagyourtail.jsmacros.client.api.library.impl.FWorld;
 import xyz.wagyourtail.jsmacros.client.gui.screens.EditorScreen;
 import xyz.wagyourtail.jsmacros.client.gui.screens.MacroScreen;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.Core;
 import xyz.wagyourtail.jsmacros.core.config.BaseProfile;
 import xyz.wagyourtail.jsmacros.core.language.BaseScriptContext;
@@ -117,8 +118,8 @@ public class ClientProfile extends BaseProfile {
     protected boolean loadProfile(String profileName) {
         boolean val = super.loadProfile(profileName);
         final Minecraft mc = Minecraft.getInstance();
-        if (mc.gui != null && mc.gui.screen() instanceof MacroScreen) {
-            mc.execute(() -> ((MacroScreen) mc.gui.screen()).reload());
+        if (mc.gui != null && Mc.screen(mc) instanceof MacroScreen) {
+            mc.execute(() -> ((MacroScreen) Mc.screen(mc)).reload());
         }
         return val;
     }
@@ -154,15 +155,15 @@ public class ClientProfile extends BaseProfile {
                 e = runner.wrapException(ex);
             } catch (Throwable t) {
                 t.printStackTrace();
-                mc.execute(() -> ((IChatHud) mc.gui.hud.getChat()).jsmacros_addMessageBypass(Component.translatable("jsmacros.errorerror").setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_RED))));
+                mc.execute(() -> ((IChatHud) Mc.chat(mc)).jsmacros_addMessageBypass(Component.translatable("jsmacros.errorerror").setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_RED))));
                 return;
             }
             Component text = compileError(e);
             mc.execute(() -> {
                 try {
-                    ((IChatHud) mc.gui.hud.getChat()).jsmacros_addMessageBypass(text);
+                    ((IChatHud) Mc.chat(mc)).jsmacros_addMessageBypass(text);
                 } catch (Throwable t) {
-                    ((IChatHud) mc.gui.hud.getChat()).jsmacros_addMessageBypass(Component.translatable("jsmacros.errorerror").setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_RED)));
+                    ((IChatHud) Mc.chat(mc)).jsmacros_addMessageBypass(Component.translatable("jsmacros.errorerror").setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_RED)));
                     t.printStackTrace();
                 }
             });

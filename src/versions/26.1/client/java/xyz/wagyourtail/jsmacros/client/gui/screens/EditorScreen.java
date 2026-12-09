@@ -20,10 +20,11 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.glfw.GLFW;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
+import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
 import xyz.wagyourtail.jsmacros.client.gui.editor.History;
 import xyz.wagyourtail.jsmacros.client.gui.editor.SelectCursor;
@@ -33,6 +34,7 @@ import xyz.wagyourtail.jsmacros.client.gui.editor.highlighting.impl.DefaultCodeC
 import xyz.wagyourtail.jsmacros.client.gui.editor.highlighting.impl.NoStyleCodeCompiler;
 import xyz.wagyourtail.jsmacros.client.gui.editor.highlighting.scriptimpl.ScriptCodeCompiler;
 import xyz.wagyourtail.jsmacros.client.gui.settings.SettingsOverlay;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.library.impl.classes.FileHandler;
 import xyz.wagyourtail.wagyourgui.BaseScreen;
 import xyz.wagyourtail.wagyourgui.elements.Button;
@@ -155,7 +157,7 @@ public class EditorScreen extends BaseScreen {
                 }
                 screen.cursor.updateStartIndex(startIndex, screen.history.current);
                 screen.cursor.updateEndIndex(finalEndIndex, screen.history.current);
-                mc.setScreen(screen);
+                Mc.setScreen(mc, screen);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -192,7 +194,7 @@ public class EditorScreen extends BaseScreen {
                     startIndex = lineIndex + Math.min(lines[max].length(), endCol);
                 }
                 screen.cursor.updateEndIndex(startIndex, screen.history.current);
-                mc.setScreen(screen);
+                Mc.setScreen(mc, screen);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -548,11 +550,11 @@ public class EditorScreen extends BaseScreen {
                 return true;
             case GLFW.GLFW_KEY_PAGE_UP:
                 currentPage = scroll / (height - 24.0D);
-                scrollbar.scrollToPercent(Mth.clamp((currentPage - 1) / (calcTotalPages() - 1), 0, 1));
+                scrollbar.scrollToPercent(Clamp.clamp((currentPage - 1) / (calcTotalPages() - 1), 0, 1));
                 break;
             case GLFW.GLFW_KEY_PAGE_DOWN:
                 currentPage = scroll / (height - 24.0D);
-                scrollbar.scrollToPercent(Mth.clamp((currentPage + 1) / (calcTotalPages() - 1), 0, 1));
+                scrollbar.scrollToPercent(Clamp.clamp((currentPage + 1) / (calcTotalPages() - 1), 0, 1));
                 return true;
             case GLFW.GLFW_KEY_RIGHT_BRACKET:
                 if (event.hasControlDown()) {
@@ -636,7 +638,7 @@ public class EditorScreen extends BaseScreen {
             int pagelength = lastLine - firstLine;
             double scrollLines = history.current.split("\n", -1).length - pagelength;
             cursorLine -= pagelength / 2;
-            scrollbar.scrollToPercent(Mth.clamp(cursorLine, 0, scrollLines) / scrollLines);
+            scrollbar.scrollToPercent(Clamp.clamp(cursorLine, 0, scrollLines) / scrollLines);
         }
     }
 
@@ -675,7 +677,7 @@ public class EditorScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractScreen(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         assert minecraft != null;
 
         drawContext.text(font, fileName, 2, 2, 0xFFFFFFFF);
@@ -716,11 +718,11 @@ public class EditorScreen extends BaseScreen {
 
         for (GuiEventListener b : ImmutableList.copyOf(this.children())) {
             if (b instanceof Renderable r) {
-                r.extractRenderState(drawContext, mouseX, mouseY, delta);
+                RenderElement.extractVanilla(r, drawContext, mouseX, mouseY, delta);
             }
         }
 
-        super.extractRenderState(drawContext, mouseX, mouseY, delta);
+        super.extractScreen(drawContext, mouseX, mouseY, delta);
     }
 
     private FormattedCharSequence trim(Component text) {

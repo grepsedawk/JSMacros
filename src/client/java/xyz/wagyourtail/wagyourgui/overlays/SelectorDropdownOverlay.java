@@ -4,8 +4,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
+import com.mojang.blaze3d.platform.InputConstants;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.wagyourgui.elements.Button;
 import xyz.wagyourtail.wagyourgui.elements.Scrollbar;
 
@@ -60,7 +61,7 @@ public class SelectorDropdownOverlay extends OverlayContainer {
         int pos = 0;
         for (Button btn : scrollChoices) {
             int height = (int) (y + pos * lineHeight - page * this.height + 2);
-            btn.visible = height > y + 1 && height + lineHeight < y + this.height - 1;
+            Mc.setVisible(btn, height > y + 1 && height + lineHeight < y + this.height - 1);
             btn.setPos(x + 2, height, width - 10, lineHeight);
             pos += 1;
         }
@@ -77,7 +78,7 @@ public class SelectorDropdownOverlay extends OverlayContainer {
         if (selected != -1) {
             scrollChoices.get(selected).forceHover = false;
         }
-        selected = Mth.clamp(sel, -1, scrollChoices.size() - 1);
+        selected = Clamp.clamp(sel, -1, scrollChoices.size() - 1);
         if (selected != -1) {
             scrollChoices.get(selected).forceHover = true;
         }
@@ -86,17 +87,17 @@ public class SelectorDropdownOverlay extends OverlayContainer {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         switch (keyCode) {
-            case GLFW.GLFW_KEY_UP:
+            case InputConstants.KEY_UP:
                 if (selected == -1) {
                     return false;
                 }
                 setSelected(selected - 1);
                 return true;
-            case GLFW.GLFW_KEY_DOWN:
+            case InputConstants.KEY_DOWN:
                 setSelected(selected + 1);
                 return true;
-            case GLFW.GLFW_KEY_ENTER:
-            case GLFW.GLFW_KEY_TAB:
+            case InputConstants.KEY_RETURN:
+            case InputConstants.KEY_TAB:
                 if (onChoice != null) {
                     onChoice.accept(selected);
                 }

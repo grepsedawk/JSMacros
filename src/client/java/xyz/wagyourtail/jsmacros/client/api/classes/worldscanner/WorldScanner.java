@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.BitStorage;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -230,8 +230,8 @@ public class WorldScanner {
         if (useParallelStream) //noinspection DataFlowIssue
             stream = stream.parallel();
         return stream.flatMap(chunkPos -> {
-                    double dx = Mth.clamp(centered.x, chunkPos.getMinBlockX(), chunkPos.getMaxBlockX()) - centered.x;
-                    double dz = Mth.clamp(centered.z, chunkPos.getMinBlockZ(), chunkPos.getMaxBlockZ()) - centered.z;
+                    double dx = Clamp.clamp(centered.x, chunkPos.getMinBlockX(), chunkPos.getMaxBlockX()) - centered.x;
+                    double dz = Clamp.clamp(centered.z, chunkPos.getMinBlockZ(), chunkPos.getMaxBlockZ()) - centered.z;
                     double xzDistSq = dx * dx + dz * dz;
                     if (xzDistSq > sq) return null;
 
@@ -342,8 +342,8 @@ public class WorldScanner {
         int worldTop = world.getHeight() - 1;
         if (Math.min(y1, y2) > worldTop || Math.max(y1, y2) < worldBottom) return Stream.empty();
 
-        y1 = Mth.clamp(y1, worldBottom, worldTop);
-        y2 = Mth.clamp(y2, worldBottom, worldTop);
+        y1 = Clamp.clamp(y1, worldBottom, worldTop);
+        y2 = Clamp.clamp(y2, worldBottom, worldTop);
         int dx = (x2 - x1) >> 31 | 1;
         int dy = (y2 - y1) >> 31 | 1;
         int dz = (z2 - z1) >> 31 | 1;
@@ -398,9 +398,9 @@ public class WorldScanner {
                 (int) Math.floor(pos.y + reach),
                 (int) Math.floor(pos.z + reach)
         ).filter(p -> pos.distanceToSqr(
-                Mth.clamp(pos.x, p.x, p.x + 1),
-                Mth.clamp(pos.y, p.y, p.y + 1),
-                Mth.clamp(pos.z, p.z, p.z + 1)
+                Clamp.clamp(pos.x, p.x, p.x + 1),
+                Clamp.clamp(pos.y, p.y, p.y + 1),
+                Clamp.clamp(pos.z, p.z, p.z + 1)
         ) <= sq);
 
         return !strict ? stream : stream.filter(p -> {
@@ -414,9 +414,9 @@ public class WorldScanner {
             vs.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
                 if (isInRange[0]) return;
                 isInRange[0] = relative.distanceToSqr(
-                        Mth.clamp(relative.x, minX, maxX),
-                        Mth.clamp(relative.y, minY, maxY),
-                        Mth.clamp(relative.z, minZ, maxZ)
+                        Clamp.clamp(relative.x, minX, maxX),
+                        Clamp.clamp(relative.y, minY, maxY),
+                        Clamp.clamp(relative.z, minZ, maxZ)
                 ) <= sq;
             });
             return isInRange[0];

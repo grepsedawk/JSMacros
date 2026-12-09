@@ -10,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import xyz.wagyourtail.doclet.DocletReplaceReturn;
 import xyz.wagyourtail.jsmacros.client.mixin.access.MixinClientAdvancements;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.util.List;
@@ -84,7 +85,7 @@ public class AdvancementHelper extends BaseHelper<AdvancementNode> {
      * @since 1.8.4
      */
     public String[] getLoot() {
-        return base.advancement().rewards().loot().stream().map(e -> e.identifier().toString()).toArray(String[]::new);
+        return base.advancement().rewards().loot().stream().map(e -> Mc.lootKey(e).toString()).toArray(String[]::new);
     }
 
     /**
@@ -93,7 +94,7 @@ public class AdvancementHelper extends BaseHelper<AdvancementNode> {
      */
     @DocletReplaceReturn("JavaArray<RecipeId>")
     public String[] getRecipes() {
-        return (String[]) base.advancement().rewards().recipes().stream().map(ResourceKey::identifier).map(Identifier::toString).toArray();
+        return base.advancement().rewards().recipes().stream().map(ResourceKey::identifier).map(Identifier::toString).toArray(String[]::new);
     }
 
     /**

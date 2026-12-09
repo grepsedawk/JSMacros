@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.wagyourgui.overlays.IOverlayParent;
 import xyz.wagyourtail.wagyourgui.overlays.OverlayContainer;
 
@@ -42,7 +43,7 @@ public abstract class MultiElementContainer<T extends IContainerParent> implemen
 
     public void setVisible(boolean visible) {
         for (AbstractWidget btn : buttons) {
-            btn.visible = visible;
+            Mc.setVisible(btn, visible);
             btn.active = visible;
         }
         this.visible = visible;

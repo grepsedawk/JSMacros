@@ -16,6 +16,7 @@ Minecraft version:
 | 26.1, 26.1.1, 26.1.2 | 26.1 |
 | 26.2 | 26.2 |
 | 26.3 | 26.3 |
+| 26.4 | 26.4 |
 
 [![Build Release](https://github.com/grepsedawk/JSMacros/actions/workflows/release.yml/badge.svg)](https://github.com/grepsedawk/JSMacros/actions/workflows/release.yml)
 
@@ -56,14 +57,12 @@ toolchain, which Gradle will provision if it can't find one.
 ./gradlew createDist       # build the distributable jars (what CI runs)
 ```
 
-The build has separate targets for Minecraft 26.1, 26.2, and 26.3. Select one with
-`-PmcProfile`; omitting it selects 26.3. Each target writes its build products to
+The build has one target per jar group in the Downloads table. Select one with
+`-PmcProfile`; omitting it selects 26.4. Each target writes its build products to
 `build/<profile>` and its distributable jars to `dist/<profile>`.
 
 ```sh
-./gradlew check createDist checkProfileArtifacts -PmcProfile=26.1
-./gradlew check createDist checkProfileArtifacts -PmcProfile=26.2
-./gradlew check createDist checkProfileArtifacts -PmcProfile=26.3
+./gradlew check createDist checkProfileArtifacts -PmcProfile=<profile>
 ```
 
 The 26.1 target packages the 26.1, 26.1.1, and 26.1.2 compatibility group. These
@@ -72,13 +71,12 @@ CI runs the extension tests, packages every target, and checks the resulting
 artifacts on pushes and pull requests. Run `fabricRunClient` against the target you
 are changing for the graphical smoke test.
 
-To prepare an isolated client smoke test for a packaged jar, pass both the target
-profile and the Minecraft version it declares. This example exercises the 26.1.1
-entry in the 26.1 compatibility group:
+To prepare an isolated client smoke test for a packaged jar, pass the Minecraft
+version to test; the script picks the matching profile. This example exercises the
+26.1.1 entry in the 26.1 compatibility group:
 
 ```sh
 python3 scripts/smoke-client.py \
-  --profile 26.1 \
   --minecraft-version 26.1.1 \
   --jar dist/26.1/jsmacros-26.1-<version>-fabric.jar \
   --prepare-only
@@ -93,11 +91,11 @@ client's `config/jsmacros/Macros/index.js` before launch. It logs script startup
 tick and key events, then checks world/inventory helpers and registers 2D/3D
 drawings when you enter a world.
 
-Minecraft 26.3 no longer sends full brewing recipes to multiplayer clients.
+Minecraft 26.3 and later no longer send full brewing recipes to multiplayer clients.
 Exact recipe checks and potion previews throw `UnsupportedOperationException`
 on remote servers when the answer cannot be determined from synced data.
 Single-player uses the integrated server's recipes. `FurnaceInventory.getFuelValues()`
-also throws on 26.3: fuel durations now depend on server-context item components.
+also throws on 26.3 and later: fuel durations now depend on server-context item components.
 Fuel eligibility and the open furnace's synced timing methods remain available.
 
 For layered, depth-tested Draw3D surfaces, use distinct z-index values. Exactly

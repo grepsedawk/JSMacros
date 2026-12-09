@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.EventKey;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.EventMouseScroll;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 @Mixin(MouseHandler.class)
 class MixinMouseHandler {
@@ -36,7 +37,7 @@ class MixinMouseHandler {
     @Inject(at = @At("HEAD"), method = "onScroll", cancellable = true)
     private void onMouseScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
         if (window != minecraft.getWindow().handle()) return;
-        if (minecraft.gui.overlay() != null || minecraft.gui.screen() != null || minecraft.player == null) return;
+        if (Mc.overlay(minecraft) != null || Mc.screen(minecraft) != null || minecraft.player == null) return;
         if (vertical == 0.0 && horizontal == 0.0) return;
         EventMouseScroll event = new EventMouseScroll(horizontal, vertical);
         event.trigger();

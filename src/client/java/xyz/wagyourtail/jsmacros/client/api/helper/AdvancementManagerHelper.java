@@ -10,6 +10,7 @@ import xyz.wagyourtail.doclet.DocletReplaceReturn;
 import xyz.wagyourtail.jsmacros.client.api.classes.RegistryHelper;
 import xyz.wagyourtail.jsmacros.client.mixin.access.MixinAdvancementTree;
 import xyz.wagyourtail.jsmacros.client.mixin.access.MixinClientAdvancements;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.util.List;
@@ -89,7 +90,7 @@ public class AdvancementManagerHelper extends BaseHelper<AdvancementTree> {
      * @since 1.8.4
      */
     public List<AdvancementHelper> getSubAdvancements() {
-        return ((MixinAdvancementTree) base).getTasks().stream().map(AdvancementHelper::new).collect(Collectors.toList());
+        return Mc.advancementTasks(base).map(AdvancementHelper::new).collect(Collectors.toList());
     }
 
     /**
