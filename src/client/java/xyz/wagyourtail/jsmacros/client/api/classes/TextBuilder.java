@@ -20,6 +20,7 @@ import xyz.wagyourtail.jsmacros.client.api.helper.StyleHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.inventory.ItemStackHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.EntityHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 
 import java.net.URI;
@@ -80,7 +81,7 @@ public class TextBuilder {
      * @since 1.3.0
      */
     public TextBuilder withColor(int color) {
-        ChatFormatting formatting = color >= 0 && color < ChatFormatting.values().length ? ChatFormatting.values()[color] : null;
+        ChatFormatting formatting = Mc.formattingById(color);
         self.withStyle(style -> style.withColor(formatting));
         return this;
     }

@@ -7,13 +7,14 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
 import xyz.wagyourtail.jsmacros.client.api.classes.TextBuilder;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IScreen;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.components.Alignable;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.util.ArrayList;
@@ -178,7 +179,7 @@ public class ClickableWidgetHelper<B extends ClickableWidgetHelper<B, T>, T exte
             MouseButtonEvent ev = new MouseButtonEvent(
                     base.getX(),
                     base.getY(),
-                    new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             base.mouseClicked(ev, false);
             base.mouseReleased(ev);
         } else {
@@ -187,7 +188,7 @@ public class ClickableWidgetHelper<B extends ClickableWidgetHelper<B, T>, T exte
                 MouseButtonEvent ev = new MouseButtonEvent(
                         base.getX(),
                         base.getY(),
-                        new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+                        new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
                 base.mouseClicked(ev, false);
                 base.mouseReleased(ev);
                 waiter.release();
@@ -259,8 +260,8 @@ public class ClickableWidgetHelper<B extends ClickableWidgetHelper<B, T>, T exte
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
-        base.extractRenderState(drawContext, mouseX, mouseY, delta);
+    public void jsmacros_render2D(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+        RenderElement.extractVanilla(base, drawContext, mouseX, mouseY, delta);
         if (base.isMouseOver(mouseX, mouseY) && tooltips.size() > 0) {
             drawContext.setComponentTooltipForNextFrame(mc.font, tooltips, mouseX, mouseY);
         }
@@ -283,7 +284,7 @@ public class ClickableWidgetHelper<B extends ClickableWidgetHelper<B, T>, T exte
 
     @Override
     public int getParentWidth() {
-        return Minecraft.getInstance().gui.screen().width;
+        return Mc.screen(Minecraft.getInstance()).width;
     }
 
     @Override
@@ -293,7 +294,7 @@ public class ClickableWidgetHelper<B extends ClickableWidgetHelper<B, T>, T exte
 
     @Override
     public int getParentHeight() {
-        return Minecraft.getInstance().gui.screen().height;
+        return Mc.screen(Minecraft.getInstance()).height;
     }
 
     @Override

@@ -2,7 +2,6 @@ package xyz.wagyourtail.jsmacros.client.api.classes;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
@@ -32,22 +31,21 @@ public class CustomImage {
     private final BufferedImage image;
     private final Graphics2D graphics;
     private final String name;
-    private final DynamicTexture texture;
+    private final CustomImageTexture texture;
     private final Identifier identifier;
 
     public CustomImage(BufferedImage image) {
-        this(image, String.valueOf(currentId));
+        this(image, null);
     }
 
     public CustomImage(BufferedImage image, String name) {
         this.image = image;
         this.graphics = image.createGraphics();
-        this.name = name;
-        this.texture = createTexture(image, PREFIX + name);
-        identifier = Identifier.parse(PREFIX + name);
-        Minecraft.getInstance().getTextureManager().register(identifier, texture);
+        this.name = nextName(name);
+        this.texture = createTexture(image, PREFIX + this.name);
+        identifier = Identifier.parse(PREFIX + this.name);
+        runOnMinecraftThread(() -> texture.register(identifier));
         update();
-        currentId++;
         IMAGES.put(identifier.toString(), this);
     }
 
@@ -109,17 +107,7 @@ public class CustomImage {
      * @since 1.8.4
      */
     public CustomImage update() {
-        try {
-            final Semaphore semaphore = new Semaphore(0);
-            Minecraft.getInstance().execute(() -> {
-                texture.upload();
-                updateTexture();
-                semaphore.release();
-            });
-            semaphore.acquire();
-        } catch (InterruptedException e) {
-            JsMacrosClient.clientCore.profile.logError(e);
-        }
+        runOnMinecraftThread(this::updateTexture);
         return this;
     }
 
@@ -128,7 +116,7 @@ public class CustomImage {
      * NativeImageBackedTexture.
      */
     private void updateTexture() {
-        NativeImage ni = texture.getPixels();
+        NativeImage ni = texture.pixels();
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 ni.setPixel(x, y, image.getRGB(x, y));
@@ -254,7 +242,7 @@ public class CustomImage {
      * @since 1.8.4
      */
     public CustomImage drawImage(Image img, int x, int y, int width, int height, int sourceX, int sourceY, int sourceWidth, int sourceHeight) {
-        graphics.drawImage(image, x, y, x + width, y + height, sourceX, sourceY, sourceX + sourceWidth, sourceY + sourceHeight, null);
+        graphics.drawImage(img, x, y, x + width, y + height, sourceX, sourceY, sourceX + sourceWidth, sourceY + sourceHeight, null);
         return this;
     }
 
@@ -606,19 +594,56 @@ public class CustomImage {
         return metrics.stringWidth(toAnalyze);
     }
 
-    private static DynamicTexture createTexture(BufferedImage image, String name) {
-        AtomicReference<DynamicTexture> texture = new AtomicReference<>();
+    private static CustomImageTexture createTexture(BufferedImage image, String name) {
+        AtomicReference<CustomImageTexture> texture = new AtomicReference<>();
+        runOnMinecraftThread(() -> texture.set(new CustomImageTexture(name, image.getWidth(), image.getHeight())));
+        return texture.get();
+    }
+
+    private static synchronized String nextName(@Nullable String name) {
+        String nextName = name == null ? String.valueOf(currentId) : name;
+        currentId++;
+        return nextName;
+    }
+
+    private static void runOnMinecraftThread(Runnable action) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.isSameThread()) {
+            action.run();
+            return;
+        }
+        if (JsMacrosClient.clientCore.profile.checkJoinedThreadStack()) {
+            throw new IllegalThreadStateException("Attempted to wait on the Minecraft thread while currently joined to it");
+        }
+
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Semaphore semaphore = new Semaphore(0);
         try {
-            final Semaphore semaphore = new Semaphore(0);
-            Minecraft.getInstance().execute(() -> {
-                texture.set(new DynamicTexture(name, image.getWidth(), image.getHeight(), true));
-                semaphore.release();
+            minecraft.execute(() -> {
+                try {
+                    action.run();
+                } catch (Throwable e) {
+                    failure.set(e);
+                } finally {
+                    semaphore.release();
+                }
             });
             semaphore.acquire();
         } catch (InterruptedException e) {
-            JsMacrosClient.clientCore.profile.logError(e);
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the Minecraft thread", e);
         }
-        return texture.get();
+
+        Throwable error = failure.get();
+        if (error instanceof RuntimeException runtimeException) {
+            throw runtimeException;
+        }
+        if (error instanceof Error errorException) {
+            throw errorException;
+        }
+        if (error != null) {
+            throw new IllegalStateException("Minecraft-thread custom image operation failed", error);
+        }
     }
 
     public static CustomImage createWidget(int width, int height, String name) {

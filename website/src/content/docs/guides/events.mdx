@@ -3,6 +3,8 @@ title: Events
 description: Run scripts when something happens in the game, from the hub or from code, and decide whether they run alongside the game or hold it up.
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
 The game fires an event for most things that happen to you: a chat message arrives, your health changes, a chunk loads, a tick passes. There are 52 built-in events you can listen to, listed below. You can react to one in two ways.
 
 ## Event-bound macros
@@ -11,9 +13,18 @@ Open the hub, go to the Events tab and press `+` to add a row. Click the trigger
 
 Inside the script a global called `event` holds the event object, so its fields are right there. A script bound to `RecvMessage` can read the message like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 Chat.log("got: " + event.text.getStringStripFormatting());
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+Chat.log("got: #{event.text.get_string_strip_formatting}")
+```
+  </TabItem>
+</Tabs>
 
 The `event` object for each type is documented on its API page. The fields in the table below are the public ones.
 
@@ -21,11 +32,23 @@ The `event` object for each type is documented on its API page. The fields in th
 
 A script can also register listeners itself with [`JsMacros.on`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/). The callback has to be wrapped with `JavaWrapper.methodToJava`, which turns a JavaScript function into something the game can call. It receives the event and an [`EventContainer`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/language/EventContainer/).
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const listener = JsMacros.on("RecvMessage", JavaWrapper.methodToJava((e, ctx) => {
     Chat.log("got: " + e.text.getStringStripFormatting());
 }));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+def on_message(e, ctx)
+  Chat.log("got: #{e.text.get_string_strip_formatting}")
+end
+listener = JsMacros.on("RecvMessage", JavaWrapper.method_to_java(method(:on_message)))
+```
+  </TabItem>
+</Tabs>
 
 `on` returns a listener. Remove it later with `JsMacros.off(listener)`. The other pieces of the same API:
 
@@ -40,6 +63,8 @@ Passing an unknown event name throws. Names are case sensitive, like `RecvMessag
 
 `waitForEvent` is the easy way to write "do this, then wait for the reply". The filter is wrapped the same way as a callback and returns true for the event you want. Registering the listener happens before `runBeforeWaiting` runs, so you won't miss a reply that arrives quickly:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const result = JsMacros.waitForEvent(
     "RecvMessage",
@@ -48,6 +73,26 @@ const result = JsMacros.waitForEvent(
 );
 Chat.log("reply: " + result.event.text.getStringStripFormatting());
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+def matches_reply(e)
+  e.text.get_string_strip_formatting.include?("players online")
+end
+
+def send_list
+  Chat.say("/list")
+end
+
+result = JsMacros.wait_for_event(
+  "RecvMessage",
+  JavaWrapper.method_to_java(method(:matches_reply)),
+  JavaWrapper.method_to_java(method(:send_list))
+)
+Chat.log("reply: #{result.event.text.get_string_strip_formatting}")
+```
+  </TabItem>
+</Tabs>
 
 The command and the reply text depend on your server, swap in your own.
 
@@ -55,12 +100,25 @@ The command and the reply text depend on your server, swap in your own.
 
 Some events fire many times a second, and running a script for each one is wasteful. `JsMacros.createEventFilterer(event)` gives you a filter object you pass as the second argument to `on`. Only events that pass reach your callback. Three events have one built in: `BlockUpdate`, `RecvPacket` and `SendPacket`. This one only wakes up for diamond ore changes:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const filter = JsMacros.createEventFilterer("BlockUpdate").setBlockId("minecraft:diamond_ore");
 JsMacros.on("BlockUpdate", filter, JavaWrapper.methodToJava(e => {
     Chat.log("ore at " + e.block.getBlockPos());
 }));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+filter = JsMacros.create_event_filterer("BlockUpdate").set_block_id("minecraft:diamond_ore")
+def on_block_update(e)
+  Chat.log("ore at #{e.block.get_block_pos}")
+end
+JsMacros.on("BlockUpdate", filter, JavaWrapper.method_to_java(method(:on_block_update)))
+```
+  </TabItem>
+</Tabs>
 
 [`FiltererBlockUpdate`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/filterer/FiltererBlockUpdate/) can also match a position, an area, block state properties and the update type. [`FiltererRecvPacket`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/filterer/FiltererRecvPacket/) and [`FiltererSendPacket`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/filterer/FiltererSendPacket/) match on the packet `type`. Asking for a filter for any other event throws.
 
@@ -74,6 +132,8 @@ A **joined** listener flips that. The code that fires the event waits until your
 
 Of the built-in events, only the cancellable ones can be joined (marked in the table below), and the rest ignore the joined setting. Custom events carry their own `joinable` flag. In the hub the joined button is greyed out for events that cannot be joined, and in code `JsMacros.on(event, true, callback)` is the same as the button:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 JsMacros.on("SendMessage", true, JavaWrapper.methodToJava(e => {
     if (e.message.includes(":shrug:")) {
@@ -81,6 +141,18 @@ JsMacros.on("SendMessage", true, JavaWrapper.methodToJava(e => {
     }
 }));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+def on_send_message(e)
+  if e.message.include?(":shrug:")
+    e.message = e.message.sub(":shrug:", '¯\_(ツ)_/¯')
+  end
+end
+JsMacros.on("SendMessage", true, JavaWrapper.method_to_java(method(:on_send_message)))
+```
+  </TabItem>
+</Tabs>
 
 `event.cancel()` throws if the event isn't cancellable, and `event.isCanceled()` tells you whether someone already did.
 
@@ -94,12 +166,24 @@ Joined listeners have limits worth knowing:
 
 You can make up your own events and fire them from one script for another to hear. Create the event object, register it so the hub lists it, and trigger it with some data:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const custom = JsMacros.createCustomEvent("MyEvent");
 custom.registerEvent();
 custom.putString("who", "me");
 custom.trigger();
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+custom = JsMacros.create_custom_event("MyEvent")
+custom.register_event
+custom.put_string("who", "me")
+custom.trigger
+```
+  </TabItem>
+</Tabs>
 
 Other scripts listen with `JsMacros.on("MyEvent", ...)` and read the values back with `getString("who")` on the event.
 

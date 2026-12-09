@@ -3,7 +3,7 @@ title: Files and HTTP
 description: Read and write files with the FS library, call web APIs with Request, and what scripts are able to touch.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 2 libraries cover talking to the outside world. [FS](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) reads and writes files, and [Request](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FRequest/) makes HTTP and websocket calls. Both are plain Java underneath, which is why a few things below are blunter than you might expect.
 
@@ -13,6 +13,8 @@ Paths you give FS are relative to the folder the running script lives in (for a 
 
 `FS.open(path)` returns a [FileHandler](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/FileHandler/), and that does the reading and writing. A counter that survives restarts, like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const file = FS.open("count.txt");
 let count = 0;
@@ -23,6 +25,18 @@ count++;
 file.write(String(count));
 Chat.log("this script has run " + count + " times");
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+file = FS.open("count.txt")
+count = 0
+count = file.read.to_i(10) if FS.exists("count.txt")
+count += 1
+file.write(count.to_s)
+Chat.log("this script has run #{count} times")
+```
+  </TabItem>
+</Tabs>
 
 `write` replaces the whole file (it creates the file if it is missing, but not missing folders), `append` adds to the end, and `read` returns the contents as a string. Text is UTF-8 unless you pass a charset as a second argument to `FS.open`. There are byte versions too: `readBytes`, and `write` and `append` accept a byte array. For big files, `readLines()` gives an iterator you should `close()` when done.
 
@@ -37,19 +51,35 @@ The rest of the FS library handles the filesystem around the file:
 
 ### JSON
 
-Use the JSON built into JavaScript. There is nothing to import:
+JavaScript has JSON built in. In Ruby, load the bundled `json` library with `require 'json'`:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const save = FS.open("settings.json");
 const settings = FS.exists("settings.json") ? JSON.parse(save.read()) : { greeting: "hi" };
 settings.runs = (settings.runs || 0) + 1;
 save.write(JSON.stringify(settings, null, 2));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+require 'json'
+
+save = FS.open("settings.json")
+settings = FS.exists("settings.json") ? JSON.parse(save.read) : { "greeting" => "hi" }
+settings["runs"] = (settings["runs"] || 0) + 1
+save.write(JSON.pretty_generate(settings))
+```
+  </TabItem>
+</Tabs>
 
 ## HTTP
 
 `Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode` and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 try {
     const res = Request.get("https://api.example.com/status", { "Accept": "application/json" });
@@ -59,6 +89,21 @@ try {
     Chat.log("request failed: " + e);
 }
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+require 'json'
+
+begin
+  res = Request.get("https://api.example.com/status", { "Accept" => "application/json" })
+  data = JSON.parse(res.text)
+  Chat.log("status: #{data['state']}")
+rescue => e
+  Chat.log("request failed: #{e}")
+end
+```
+  </TabItem>
+</Tabs>
 
 (Replace `api.example.com` with a real API, that one is a placeholder.) `Response.json()` is deprecated and returns nothing useful; parse `text()` yourself.
 
@@ -68,6 +113,8 @@ For other methods or more control, `Request.create(url)` gives an [HTTPRequest](
 
 `Request.createWS(url)` returns a [Websocket](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/Websocket/). Assign callbacks to its `onConnect`, `onTextMessage`, `onDisconnect`, `onError` and `onFrame` fields, then call `connect()`. The callbacks need `JavaWrapper.methodToJava`, same as other listeners:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const ws = Request.createWS("wss://echo.example.com");
 ws.onTextMessage = JavaWrapper.methodToJava((socket, text) => {
@@ -78,6 +125,22 @@ ws.onConnect = JavaWrapper.methodToJava((socket, headers) => {
 });
 ws.connect();
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+ws = Request.create_ws("wss://echo.example.com")
+def on_text_message(socket, text)
+  Chat.log("got: #{text}")
+end
+on_connect = proc do |socket, headers|
+  ws.send_text("hello")
+end
+ws.onTextMessage = JavaWrapper.method_to_java(method(:on_text_message))
+ws.onConnect = JavaWrapper.method_to_java(on_connect.method(:call))
+ws.connect
+```
+  </TabItem>
+</Tabs>
 
 When you are done, `ws.close()`. Callbacks only fire while the script that created the socket is still alive, so use a [service](/JSMacros/guides/services/) for a long-lived connection.
 

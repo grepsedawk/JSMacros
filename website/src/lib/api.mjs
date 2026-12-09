@@ -5,10 +5,19 @@ import { parse } from 'node-html-parser';
 // Astro bundles this module before prerendering, so import.meta.url is unreliable here.
 const repoRoot = path.resolve(process.cwd(), '..');
 
+function defaultApiRoot() {
+	const build = path.join(repoRoot, 'build');
+	const profiles = fs.existsSync(build)
+		? fs
+				.readdirSync(build)
+				.filter((name) => fs.existsSync(path.join(build, name, 'docs/web')))
+				.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+		: [];
+	return profiles.length ? path.join(build, profiles.at(-1), 'docs/web') : path.join(build, 'docs/web');
+}
+
 function findApiDir() {
-	const root = process.env.JSMACROS_API_DIR
-		? path.resolve(process.env.JSMACROS_API_DIR)
-		: path.join(repoRoot, 'build/docs/web');
+	const root = process.env.JSMACROS_API_DIR ? path.resolve(process.env.JSMACROS_API_DIR) : defaultApiRoot();
 	if (!fs.existsSync(root)) return null;
 	if (fs.existsSync(path.join(root, 'search-list'))) return { dir: root, version: path.basename(root) };
 	const versions = fs

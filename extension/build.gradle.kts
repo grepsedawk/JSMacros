@@ -1,6 +1,5 @@
 plugins {
     java
-    alias(libs.plugins.shadow)
 }
 
 val archives_base_name: String by project.properties
@@ -13,21 +12,19 @@ repositories {
 
 dependencies {
     implementation(rootProject.sourceSets["core"].output)
-    for (dependency in rootProject.configurations["minecraftLibraries"].dependencies) {
-        implementation(dependency)
-    }
+    implementation(files(rootProject.configurations["minecraftLibraries"]))
 
     for (dependency in rootProject.configurations.implementation.get().dependencies) {
         implementation(dependency)
     }
 
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.8.1")
-    testImplementation("org.jetbrains:annotations:20.1.0")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.8.1")
+    testImplementation(rootProject.libs.junit.api)
+    testImplementation(rootProject.libs.jb.annotations)
+    testRuntimeOnly(rootProject.libs.junit.engine)
     // Gradle 9 no longer ships the JUnit Platform launcher implicitly.
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.8.1")
+    testRuntimeOnly(rootProject.libs.junit.launcher)
     // ExtensionLoader links against FabricLoader; needed to load the class under test.
-    testRuntimeOnly(rootProject.libs.fabric.loader)
+    testRuntimeOnly("net.fabricmc:fabric-loader:${rootProject.extra["profileFabricLoaderVersion"]}")
 }
 
 tasks.test {
@@ -35,9 +32,6 @@ tasks.test {
 }
 
 java {
-    sourceCompatibility = JavaVersion.toVersion(rootProject.libs.versions.java.get().toInt())
-    targetCompatibility = JavaVersion.toVersion(rootProject.libs.versions.java.get().toInt())
-
     toolchain {
         languageVersion = JavaLanguageVersion.of(rootProject.libs.versions.java.get().toInt())
     }
@@ -45,16 +39,12 @@ java {
 
 subprojects {
     apply(plugin= "java")
-    apply(plugin= "com.github.johnrengelman.shadow")
 
     base {
         archivesName = archives_base_name + "-${project.name}-extension"
     }
 
     java {
-        sourceCompatibility = JavaVersion.toVersion(rootProject.libs.versions.java.get().toInt())
-        targetCompatibility = JavaVersion.toVersion(rootProject.libs.versions.java.get().toInt())
-
         toolchain {
             languageVersion = JavaLanguageVersion.of(rootProject.libs.versions.java.get().toInt())
         }

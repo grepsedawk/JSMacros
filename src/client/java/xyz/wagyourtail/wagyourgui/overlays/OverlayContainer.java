@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.MouseButtonEvent;
+import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.wagyourgui.containers.MultiElementContainer;
 import xyz.wagyourtail.wagyourgui.elements.Scrollbar;
 
@@ -124,7 +125,7 @@ public abstract class OverlayContainer extends MultiElementContainer<IOverlayPar
     @Override
     public void render(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         for (AbstractWidget btn : buttons) {
-            btn.extractRenderState(drawContext, mouseX, mouseY, delta);
+            RenderElement.extractVanilla(btn, drawContext, mouseX, mouseY, delta);
         }
         if (this.overlay != null) {
             this.overlay.render(drawContext, mouseX, mouseY, delta);

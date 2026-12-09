@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import xyz.wagyourtail.jsmacros.api.math.Pos3D;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.Draw3D;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.BlockPosHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import net.minecraft.client.entity.ClientAvatarState;
@@ -151,7 +152,7 @@ public class TraceLine implements RenderElement3D<TraceLine> {
 
     @Override
     public void render(PoseStack matrixStack, SubmitNodeCollector collector, float tickDelta) {
-        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        Camera camera = Mc.mainCamera(Minecraft.getInstance());
         Vec3 cameraPos = camera.position();
 
         Vec3 lookDir = getCrosshairDirection(camera, tickDelta);
@@ -350,7 +351,7 @@ public class TraceLine implements RenderElement3D<TraceLine> {
          * @since 2.0.0
          */
         public Builder alwaysOnTop(boolean alwaysOnTop) {
-            this.alwaysOnTop = !alwaysOnTop;
+            this.alwaysOnTop = alwaysOnTop;
             return this;
         }
 

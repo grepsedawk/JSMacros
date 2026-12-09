@@ -39,11 +39,17 @@ jobs:
       - name: Generate API docs, typings and stubs
         run: ./gradlew copyWebDoc copyTSDoc copyPyDoc
 
+      # Output lands in build/<mcProfile>/docs, and the default profile changes with each Minecraft port.
       - name: Package editor downloads
         run: |
+          shopt -s nullglob
+          dirs=("$GITHUB_WORKSPACE"/build/*/docs)
+          if [ "${#dirs[@]}" -ne 1 ]; then echo "Expected one build/<profile>/docs, found ${#dirs[@]}" >&2; exit 1; fi
+          docs_dir=${dirs[0]}
+          echo "JSMACROS_API_DIR=$docs_dir/web" >> "$GITHUB_ENV"
           mkdir -p website/public/downloads
-          (cd build/docs/typescript && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-typescript.zip" .)
-          (cd build/docs/python && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-python-stubs.zip" .)
+          (cd "$docs_dir/typescript" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-typescript.zip" .)
+          (cd "$docs_dir/python" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-python-stubs.zip" .)
 
       - uses: actions/setup-node@v7
         with:
@@ -53,8 +59,6 @@ jobs:
 
       - name: Build site
         working-directory: website
-        env:
-          JSMACROS_API_DIR: ${{ github.workspace }}/build/docs/web
         run: |
           npm ci
           npm run build

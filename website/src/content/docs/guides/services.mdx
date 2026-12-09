@@ -3,7 +3,7 @@ title: Services
 description: Background scripts that start with the game, clean up after themselves when stopped, and can be managed from other scripts.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 A service is a script that is meant to keep running, such as an overlay or a background watcher. You register it once under a name, and JsMacros starts it for you. Unlike a key or event macro, a service has a start/stop lifecycle and a place to put cleanup code.
 
@@ -32,6 +32,8 @@ On stop the order is `stopListener`, then listeners are removed, then the regist
 
 This puts the server TPS in the bottom left corner of the screen.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 JsMacros.assertEvent(event, "Service");
 
@@ -53,6 +55,29 @@ JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
 
 event.unregisterOnStop(false, overlay);
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+JsMacros.assert_event(event, "Service")
+
+overlay = Hud.create_draw2_d
+tps_text = nil
+
+on_init = proc do
+  tps_text = overlay.add_text(World.get_server_tps, 2, overlay.get_height - 10, 0xFFFFFF, true)
+end
+overlay.set_on_init(JavaWrapper.method_to_java(on_init.method(:call)))
+overlay.register
+
+on_tick = proc do
+  tps_text.set_text(World.get_server_tps) if tps_text
+end
+JsMacros.on("Tick", JavaWrapper.method_to_java(on_tick.method(:call)))
+
+event.unregister_on_stop(false, overlay)
+```
+  </TabItem>
+</Tabs>
 
 `World.getServerTPS()` returns a string with the instant TPS followed by 1, 5 and 15 minute averages, like `20.00, 1M: 20.0, 5M: 20.0, 15M: 20.0`. The `Text` lives in a variable that `setOnInit` refreshes. If you only assigned it once, a resize would replace the element and the variable would point at one that is no longer drawn.
 
@@ -76,6 +101,8 @@ A hand-written `event.stopListener = JavaWrapper.methodToJava(() => { overlay.un
 
 Statuses combine the two flags: `ENABLED` means enabled and running, `STOPPED` means enabled and not running, `RUNNING` means running but not enabled, `DISABLED` means neither, and `UNKNOWN` means no such service. For example:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const services = JsMacros.getServiceManager();
 if (!services.isRunning("tps")) {
@@ -83,6 +110,15 @@ if (!services.isRunning("tps")) {
 }
 Chat.log("tps is " + services.status("tps"));
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+services = JsMacros.get_service_manager
+services.start_service("tps") unless services.is_running("tps")
+Chat.log("tps is #{services.status('tps')}")
+```
+  </TabItem>
+</Tabs>
 
 <Aside type="note">
 Services registered from a script exist for the session unless you call `services.save()`. Those added in the hub are saved when you leave the Services tab.

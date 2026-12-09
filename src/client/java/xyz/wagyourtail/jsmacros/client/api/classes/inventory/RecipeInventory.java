@@ -12,6 +12,7 @@ import xyz.wagyourtail.doclet.DocletReplaceReturn;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IScreen;
 import xyz.wagyourtail.jsmacros.client.api.helper.inventory.ItemStackHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.inventory.RecipeHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -156,7 +157,7 @@ public abstract class RecipeInventory<T extends AbstractRecipeBookScreen<? exten
      * @since 1.8.4
      */
     public void toggleRecipeBook() {
-        if (mc.gui.screen() != inventory) {
+        if (Mc.screen(mc) != inventory) {
             return;
         }
         RecipeBookComponent<?> recipeBookWidget = getRecipeBookWidget();
@@ -172,7 +173,7 @@ public abstract class RecipeInventory<T extends AbstractRecipeBookScreen<? exten
      * @since 1.8.4
      */
     public void setRecipeBook(boolean open) {
-        if (mc.gui.screen() != inventory) {
+        if (Mc.screen(mc) != inventory) {
             return;
         }
         RecipeBookComponent<?> recipeBookWidget = getRecipeBookWidget();

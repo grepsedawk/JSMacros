@@ -9,9 +9,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import xyz.wagyourtail.jsmacros.client.JsMacros;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
+import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
 import xyz.wagyourtail.jsmacros.client.gui.containers.RunningContextContainer;
 import xyz.wagyourtail.jsmacros.core.language.BaseScriptContext;
@@ -91,13 +92,13 @@ public class CancelScreen extends BaseScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horiz, double vert) {
-        var ev = new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+        var ev = new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
         s.mouseDragged(ev, 0, -vert * 2);
         return super.mouseScrolled(mouseX, mouseY, horiz, vert);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractScreen(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         List<BaseScriptContext<?>> tl = new ArrayList<>(JsMacrosClient.clientCore.getContexts());
 
         for (RunningContextContainer r : ImmutableList.copyOf(this.running)) {
@@ -113,7 +114,7 @@ public class CancelScreen extends BaseScreen {
         }
 
         for (GuiEventListener b : ImmutableList.copyOf(this.children())) {
-            if (b instanceof Renderable r) r.extractRenderState(drawContext, mouseX, mouseY, delta);
+            if (b instanceof Renderable r) RenderElement.extractVanilla(r, drawContext, mouseX, mouseY, delta);
         }
     }
 

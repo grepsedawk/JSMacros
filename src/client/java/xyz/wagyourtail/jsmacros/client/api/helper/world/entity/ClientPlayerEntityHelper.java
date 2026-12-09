@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectUtil;
@@ -206,7 +207,7 @@ public class ClientPlayerEntityHelper<T extends LocalPlayer> extends PlayerEntit
      * @since 1.0.3
      */
     public ClientPlayerEntityHelper<T> lookAt(double yaw, double pitch) {
-        pitch = Mth.clamp(pitch, -90.0F, 90.0F);
+        pitch = Clamp.clamp(pitch, -90.0F, 90.0F);
         base.xRotO = base.getXRot();
         base.yRotO = base.getYRot();
         base.setXRot((float) pitch);

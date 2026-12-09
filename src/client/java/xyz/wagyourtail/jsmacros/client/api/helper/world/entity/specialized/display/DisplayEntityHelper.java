@@ -6,6 +6,7 @@ import net.minecraft.world.phys.AABB;
 import xyz.wagyourtail.jsmacros.api.math.Vec3D;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.EntityHelper;
 import xyz.wagyourtail.jsmacros.client.mixin.access.MixinDisplay;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 /**
  * @author aMelonRind
@@ -57,7 +58,7 @@ public class DisplayEntityHelper<T extends Display> extends EntityHelper<T> {
      * @since 1.9.1
      */
     public Vec3D getVisibilityBoundingBox() {
-        AABB box = base.getBoundingBoxForCulling();
+        AABB box = Mc.cullingBox(base);
         return new Vec3D(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
     }
 

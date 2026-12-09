@@ -3,7 +3,7 @@ title: Drawing on screen and in the world
 description: Put text, rectangles and items on the HUD with Draw2D, and boxes, lines and floating panels in the world with Draw3D.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Everything you draw comes from the [Hud library](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FHud/). `Hud.createDraw2D()` gives you a layer that is drawn over the game screen, and `Hud.createDraw3D()` gives you a layer that is drawn in the world. Nothing shows until you call `register()` on the layer, and it keeps showing until you call `unregister()`.
 
@@ -23,6 +23,8 @@ Colors are `0xRRGGBB` numbers. Each `add*` returns the element, so you can keep 
 
 Build the elements in `setOnInit`, since `register()` clears the layer before calling that function. A small HUD readout, like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const hud = Hud.createDraw2D();
 hud.setOnInit(JavaWrapper.methodToJava((d) => {
@@ -34,12 +36,24 @@ hud.register();
 
 event.unregisterOnStop(false, hud);
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+hud = Hud.create_draw2_d
+def on_init(d)
+  d.add_rect(2, 2, 90, 14, 0x000000, 128)
+  d.add_text("hello", 5, 5, 0xFFFFFF, true)
+  d.add_item(2, 18, "minecraft:diamond")
+end
+hud.set_on_init(JavaWrapper.method_to_java(method(:on_init)))
+hud.register
+
+event.unregister_on_stop(false, hud)
+```
+  </TabItem>
+</Tabs>
 
 The last line only works in a [service](/JSMacros/guides/services/), where `event` is an [EventService](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/). It unregisters the layer when the service stops, and the service won't end on its own while something is set to unregister. Layers live in a global list, and I found no code that removes one when a plain script finishes, so call `hud.unregister()` yourself there.
-
-<Aside type="caution">
-Two `addItem` overloads return `null` and add nothing: `addItem(x, y, zIndex, id)` and `addItem(x, y, zIndex, itemStack)`. Use `addItem(x, y, id)`, or a longer form that includes `overlay`, like `addItem(x, y, zIndex, id, overlay)`.
-</Aside>
 
 ### Updating on resize with setOnInit
 
@@ -47,6 +61,8 @@ Two `addItem` overloads return `null` and add nothing: `addItem(x, y, zIndex, id
 
 That has one consequence worth knowing: if you keep an element in a variable and also update it later (from a Tick listener, say), the variable has to be reassigned inside the init function. Otherwise it points at an element that was removed on the last resize. Here is a service that shows your coordinates in the bottom left corner:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const hud = Hud.createDraw2D();
 let label = null;
@@ -65,6 +81,30 @@ JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
 
 event.unregisterOnStop(true, hud);
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+hud = Hud.create_draw2_d
+label = nil
+
+on_init = proc do |d|
+  label = d.add_text("", 4, d.get_height - 12, 0xFFFFFF, true)
+end
+hud.set_on_init(JavaWrapper.method_to_java(on_init.method(:call)))
+hud.register
+
+on_tick = proc do
+  p = Player.get_player
+  if label && p
+    label.set_text("#{p.get_x.floor} #{p.get_y.floor} #{p.get_z.floor}")
+  end
+end
+JsMacros.on("Tick", JavaWrapper.method_to_java(on_tick.method(:call)))
+
+event.unregister_on_stop(true, hud)
+```
+  </TabItem>
+</Tabs>
 
 Here `unregisterOnStop(true, hud)` passes `true` as the first argument, so the Tick listener is turned off when the service stops, along with the layer. `setOnFailInit` takes a function that receives the error text if the init function throws.
 
@@ -74,6 +114,8 @@ The older `Hud.registerDraw2D(d)` and `Hud.unregisterDraw2D(d)` still work but a
 
 Each element type has a builder, started from the layer: `hud.textBuilder("hi")`, `hud.rectBuilder()`, `hud.lineBuilder()`, `hud.itemBuilder()`, `hud.imageBuilder()`. Chain setters (`pos(x, y)`, `color(r, g, b)`, `zIndex(n)`, `scale(...)`) and finish with `buildAndAdd()`, which creates the element and adds it to the layer. `build()` creates it without adding. Builders are the easier route when an element has many options.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 hud.textBuilder("Low health")
     .pos(10, 30)
@@ -82,6 +124,18 @@ hud.textBuilder("Low health")
     .scale(1.5)
     .buildAndAdd();
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+hud.text_builder("Low health")
+   .pos(10, 30)
+   .color(255, 64, 64)
+   .shadow(true)
+   .scale(1.5)
+   .build_and_add
+```
+  </TabItem>
+</Tabs>
 
 ## Draw3D
 
@@ -95,6 +149,8 @@ A [Draw3D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw
 
 Outline the block you are standing on and draw a line to the first zombie the world reports, if there is one, like so:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const d3d = Hud.createDraw3D();
 const p = Player.getPlayer();
@@ -110,17 +166,48 @@ if (zombies.size() > 0) {
 d3d.register();
 event.unregisterOnStop(false, d3d);
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+d3d = Hud.create_draw3_d
+p = Player.get_player
+pos = p.get_block_pos
+
+d3d.add_box(pos.get_x, pos.get_y - 1, pos.get_z, pos.get_x + 1, pos.get_y, pos.get_z + 1, 0x00FF00, 0x00FF00, false)
+
+zombies = World.get_entities("minecraft:zombie")
+if zombies.size > 0
+  d3d.add_entity_trace_line(zombies.get(0), 0xFF0000)
+end
+
+d3d.register
+event.unregister_on_stop(false, d3d)
+```
+  </TabItem>
+</Tabs>
 
 Each of the 3D elements also has a builder on the Draw3D: `boxBuilder()` (also `boxBuilder(x, y, z)` for a single block), `lineBuilder()`, `traceLineBuilder()`, `entityTraceLineBuilder()` and `surfaceBuilder()`. Chain setters and finish with `buildAndAdd()`. Trace lines draw over terrain by default, walls included:
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 d3d.traceLineBuilder()
     .pos(100, 64, 100)
     .color(255, 255, 0)
     .buildAndAdd();
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+d3d.trace_line_builder
+   .pos(100, 64, 100)
+   .color(255, 255, 0)
+   .build_and_add
+```
+  </TabItem>
+</Tabs>
 
-`TraceLine.Builder.alwaysOnTop` is currently inverted: `true` lets terrain hide the line, and `false` draws it on top. `EntityTraceLine.Builder.alwaysOnTop` is not inverted.
+`TraceLine.Builder.alwaysOnTop(true)` draws the line over terrain in 2.3.0; `false` lets terrain hide it. `EntityTraceLine.Builder.alwaysOnTop` uses the same convention.
 
 ### Surfaces
 
@@ -128,6 +215,8 @@ A [Surface](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/com
 
 `size(width, height)` is in blocks. `minSubdivisions(n)` sets how many drawing units the shorter side has, so `size(2, 1)` with `minSubdivisions(100)` gives you a panel 200 units wide and 100 tall, where an element at x=0 to 200 spans the full 2 blocks. The default is 1, which is almost never what you want, so set it.
 
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
 ```js
 const d3d = Hud.createDraw3D();
 
@@ -143,6 +232,25 @@ sign.addText("Base", 10, 10, 0xFFFFFF, true);
 
 d3d.register();
 ```
+  </TabItem>
+  <TabItem label="Ruby">
+```ruby
+d3d = Hud.create_draw3_d
+
+sign = d3d.surface_builder
+          .pos(100, 66, 100)
+          .size(2, 1)
+          .min_subdivisions(100)
+          .rotate_to_player(true)
+          .build_and_add
+
+sign.add_rect(0, 0, 200, 100, 0x202020, 200)
+sign.add_text("Base", 10, 10, 0xFFFFFF, true)
+
+d3d.register
+```
+  </TabItem>
+</Tabs>
 
 `rotateToPlayer(true)` turns the panel to face you each frame. You can instead set a fixed angle with `xRotation`, `yRotation` and `zRotation` (or `rotation(x, y, z)`), and `bindToEntity(entity)` with `boundOffset(x, y, z)` makes it follow an entity. `renderBack` (on by default) draws the back face too.
 
@@ -154,4 +262,4 @@ Lighting has 3 modes:
 
 The same 3 are available on a built Surface as `setFullBrightLight()`, `setWorldLight()` and `setLight(block, sky)`.
 
-If 2 surfaces or elements flicker where they overlap (z-fighting), `zIndex(scale)` on the builder changes how far, in blocks, each z-index step offsets an element; the default is 0.001.
+For layered depth-tested surfaces, give overlapping elements distinct z-index values. Elements at exactly the same depth can z-fight at some camera angles. `zIndex(scale)` on the surface builder sets how far, in blocks, each element z-index step offsets it; the default is 0.001. Changing the scale alone does not separate elements with the same z-index.
