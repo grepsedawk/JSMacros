@@ -8,6 +8,7 @@ import xyz.wagyourtail.jsmacros.client.api.classes.RegistryHelper;
 import xyz.wagyourtail.jsmacros.client.api.classes.inventory.VillagerInventory;
 import xyz.wagyourtail.jsmacros.client.api.helper.NBTElementHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.inventory.ItemStackHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.util.ArrayList;
@@ -84,7 +85,7 @@ public class TradeOfferHelper extends BaseHelper<MerchantOffer> {
      * select trade offer on screen
      */
     public TradeOfferHelper select() {
-        if (inv != null && Minecraft.getInstance().gui.screen() == inv.getRawContainer()) {
+        if (inv != null && Mc.screen(Minecraft.getInstance()) == inv.getRawContainer()) {
             inv.selectTrade(index);
         }
         return this;

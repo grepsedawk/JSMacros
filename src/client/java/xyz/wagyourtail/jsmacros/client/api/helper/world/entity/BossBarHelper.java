@@ -1,11 +1,11 @@
 package xyz.wagyourtail.jsmacros.client.api.helper.world.entity;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.BossEvent;
 import xyz.wagyourtail.doclet.DocletReplaceReturn;
 import xyz.wagyourtail.jsmacros.client.api.helper.FormattingHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.util.Locale;
@@ -61,8 +61,7 @@ public class BossBarHelper extends BaseHelper<BossEvent> {
      */
     public int getColorValue() {
         ChatFormatting f = base.getColor().getFormatting();
-        TextColor c = TextColor.fromLegacyFormat(f);
-        return c == null ? -1 : c.getValue();
+        return Mc.formattingColor(f);
     }
 
     /**

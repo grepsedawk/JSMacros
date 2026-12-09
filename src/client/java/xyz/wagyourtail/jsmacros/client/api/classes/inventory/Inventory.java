@@ -49,6 +49,7 @@ import xyz.wagyourtail.jsmacros.client.access.IHorseScreen;
 import xyz.wagyourtail.jsmacros.client.access.IInventory;
 import xyz.wagyourtail.jsmacros.client.api.helper.inventory.ItemStackHelper;
 import xyz.wagyourtail.jsmacros.client.api.library.impl.FClient;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -72,7 +73,7 @@ public class Inventory<T extends AbstractContainerScreen<?>> {
     protected static Minecraft mc = Minecraft.getInstance();
 
     public static Inventory<?> create() {
-        Inventory<?> inv = create(mc.gui.screen());
+        Inventory<?> inv = create(Mc.screen(mc));
         // What to do with horses? The horse inventory would need to be opened with a packet
         if (inv == null) {
             assert mc.player != null;
@@ -518,7 +519,7 @@ public class Inventory<T extends AbstractContainerScreen<?>> {
      * @since 1.2.8
      */
     public void openGui() {
-        mc.execute(() -> mc.gui.setScreen(this.inventory));
+        mc.execute(() -> Mc.setScreen(mc, this.inventory));
     }
 
     /**
@@ -527,9 +528,9 @@ public class Inventory<T extends AbstractContainerScreen<?>> {
      */
     public int getSlotUnderMouse() {
         Minecraft mc = Minecraft.getInstance();
-        double x = mc.mouseHandler.xpos() * (double) mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
-        double y = mc.mouseHandler.ypos() * (double) mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
-        if (this.inventory != mc.gui.screen()) {
+        double x = mc.mouseHandler.getScaledXPos(mc.getWindow());
+        double y = mc.mouseHandler.getScaledYPos(mc.getWindow());
+        if (this.inventory != Mc.screen(mc)) {
             throw new RuntimeException("Inventory screen is not open.");
         }
         Slot s = ((IInventory) this.inventory).jsmacros_getSlotUnder(x, y);

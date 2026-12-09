@@ -2,7 +2,7 @@ package xyz.wagyourtail.jsmacros.client.api.helper.world.entity.specialized.mob;
 
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.illager.Pillager;
-import net.minecraft.world.item.Items;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 /**
  * @author Etheradon
@@ -20,7 +20,7 @@ public class PillagerEntityHelper extends IllagerEntityHelper<Pillager> {
      * @since 1.8.4
      */
     public boolean isCaptain() {
-        return base.getItemBySlot(EquipmentSlot.HEAD).is(Items.BANNER.white());
+        return base.getItemBySlot(EquipmentSlot.HEAD).is(Mc.whiteBanner());
     }
 
 }

@@ -5,7 +5,6 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.reflect.ClassPath;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2BooleanArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
@@ -40,6 +39,7 @@ import xyz.wagyourtail.jsmacros.client.api.helper.world.BlockPosHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.ChunkHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.DirectionHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.HitResultHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
@@ -306,7 +306,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public <T> PacketByteBufferHelper writeCollection(Collection<T> collection, MethodWrapper<FriendlyByteBuf, T, ?, ?> writer) {
-        base.writeCollection(collection, writer::accept);
+        Mc.writeCollection(base, collection, writer);
         return this;
     }
 
@@ -316,7 +316,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public <T> List<T> readList(MethodWrapper<FriendlyByteBuf, ?, T, ?> reader) {
-        return base.readList(reader::apply);
+        return Mc.readList(base, reader);
     }
 
     /**
@@ -325,7 +325,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PacketByteBufferHelper writeIntList(Collection<Integer> list) {
-        base.writeIntIdList(new IntArrayList(list));
+        Mc.writeIntList(base, list);
         return this;
     }
 
@@ -334,7 +334,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public IntList readIntList() {
-        return base.readIntIdList();
+        return Mc.readIntList(base);
     }
 
     /**
@@ -345,7 +345,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public <K, V> PacketByteBufferHelper writeMap(Map<K, V> map, MethodWrapper<FriendlyByteBuf, K, ?, ?> keyWriter, MethodWrapper<FriendlyByteBuf, V, ?, ?> valueWriter) {
-        base.writeMap(map, keyWriter::accept, valueWriter::accept);
+        Mc.writeMap(base, map, keyWriter, valueWriter);
         return this;
     }
 
@@ -356,7 +356,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public <K, V> Map<K, V> readMap(MethodWrapper<FriendlyByteBuf, ?, K, ?> keyReader, MethodWrapper<FriendlyByteBuf, ?, V, ?> valueReader) {
-        return base.readMap(keyReader::apply, valueReader::apply);
+        return Mc.readMap(base, keyReader, valueReader);
     }
 
     /**
@@ -810,7 +810,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PacketByteBufferHelper writeInstant(Instant instant) {
-        base.writeInstant(instant);
+        Mc.writeInstant(base, instant);
         return this;
     }
 
@@ -819,7 +819,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public Instant readInstant() {
-        return base.readInstant();
+        return Mc.readInstant(base);
     }
 
     /**
@@ -828,7 +828,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PacketByteBufferHelper writePublicKey(PublicKey key) {
-        base.writePublicKey(key);
+        Mc.writePublicKey(base, key);
         return this;
     }
 
@@ -837,7 +837,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PublicKey readPublicKey() {
-        return base.readPublicKey();
+        return Mc.readPublicKey(base);
     }
 
     /**
@@ -848,7 +848,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      */
     @Deprecated
     public PacketByteBufferHelper writeBlockHitResult(BlockHitResult hitResult) {
-        base.writeBlockHitResult(hitResult);
+        Mc.writeBlockHitResult(base, hitResult);
         return this;
     }
 
@@ -858,7 +858,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.9.1
      */
     public PacketByteBufferHelper writeBlockHitResult(HitResultHelper.Block hitResult) {
-        base.writeBlockHitResult(hitResult.getRaw());
+        Mc.writeBlockHitResult(base, hitResult.getRaw());
         return this;
     }
 
@@ -878,7 +878,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
         } else {
             result = new BlockHitResult(pos.toMojangDoubleVector(), Direction.valueOf(direction), blockPos.getRaw(), insideBlock);
         }
-        base.writeBlockHitResult(result);
+        Mc.writeBlockHitResult(base, result);
         return this;
     }
 
@@ -889,7 +889,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      */
     @Deprecated
     public BlockHitResult readBlockHitResult() {
-        return base.readBlockHitResult();
+        return Mc.readBlockHitResult(base);
     }
 
     /**
@@ -899,7 +899,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      */
     @Deprecated
     public Map<String, Object> readBlockHitResultMap() {
-        BlockHitResult hitResult = base.readBlockHitResult();
+        BlockHitResult hitResult = Mc.readBlockHitResult(base);
         return ImmutableMap.of("side", new DirectionHelper(hitResult.getDirection()), "blockPos", new BlockPosHelper(hitResult.getBlockPos()), "missed", hitResult.getType() == HitResult.Type.MISS, "inside", hitResult.isInside());
     }
 
@@ -908,7 +908,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.9.1
      */
     public HitResultHelper.Block readBlockHitResultHelper() {
-        return new HitResultHelper.Block(base.readBlockHitResult());
+        return new HitResultHelper.Block(Mc.readBlockHitResult(base));
     }
 
     /**
@@ -1612,7 +1612,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
         PACKETS.put("PlayerRespawnS2CPacket", net.minecraft.network.protocol.game.ClientboundRespawnPacket.class);
         PACKETS.put("PlayerInteractEntityC2SPacket", net.minecraft.network.protocol.game.ServerboundInteractPacket.class);
         PACKETS.put("GameStateChangeS2CPacket", net.minecraft.network.protocol.game.ClientboundGameEventPacket.class);
-        PACKETS.put("LoginHelloS2CPacket", net.minecraft.network.protocol.login.ClientboundHelloPacket.class);
+        PACKETS.put("LoginHelloS2CPacket", Mc.loginHelloPacket());
         PACKETS.put("ClientOptionsC2SPacket", net.minecraft.network.protocol.common.ServerboundClientInformationPacket.class);
         PACKETS.put("EnterReconfigurationS2CPacket", net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket.class);
         PACKETS.put("PlaySoundS2CPacket", net.minecraft.network.protocol.game.ClientboundSoundPacket.class);
@@ -1671,7 +1671,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
         PACKETS.put("OpenHorseScreenS2CPacket", net.minecraft.network.protocol.game.ClientboundMountScreenOpenPacket.class);
         PACKETS.put("CommandExecutionC2SPacket", net.minecraft.network.protocol.game.ServerboundChatCommandPacket.class);
         PACKETS.put("CraftRequestC2SPacket", net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket.class);
-        PACKETS.put("HandSwingC2SPacket", net.minecraft.network.protocol.game.ServerboundSwingPacket.class);
+        PACKETS.put("HandSwingC2SPacket", Mc.swingPacket());
         PACKETS.put("HandshakeC2SPacket", net.minecraft.network.protocol.handshake.ClientIntentionPacket.class);
         PACKETS.put("ChunkRenderDistanceCenterS2CPacket", net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket.class);
         PACKETS.put("CommonPongC2SPacket", net.minecraft.network.protocol.common.ServerboundPongPacket.class);
@@ -1712,7 +1712,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
         PACKETS.put("DeathMessageS2CPacket", net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket.class);
         PACKETS.put("SimulationDistanceS2CPacket", net.minecraft.network.protocol.game.ClientboundSetSimulationDistancePacket.class);
         PACKETS.put("WorldBorderSizeChangedS2CPacket", net.minecraft.network.protocol.game.ClientboundSetBorderSizePacket.class);
-        PACKETS.put("LoginCompressionS2CPacket", net.minecraft.network.protocol.login.ClientboundLoginCompressionPacket.class);
+        PACKETS.put("LoginCompressionS2CPacket", Mc.loginCompressionPacket());
         PACKETS.put("CraftFailedResponseS2CPacket", net.minecraft.network.protocol.game.ClientboundPlaceGhostRecipePacket.class);
         PACKETS.put("QueryPingC2SPacket", net.minecraft.network.protocol.ping.ServerboundPingRequestPacket.class);
         PACKETS.put("UpdateDifficultyC2SPacket", net.minecraft.network.protocol.game.ServerboundChangeDifficultyPacket.class);

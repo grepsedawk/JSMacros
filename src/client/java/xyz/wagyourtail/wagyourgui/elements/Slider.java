@@ -9,8 +9,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.function.Consumer;
 
@@ -42,9 +42,9 @@ public class Slider extends AbstractWidget {
     @Override
     public boolean keyPressed(KeyEvent event) {
         var keyCode = event.key();
-        if (keyCode == GLFW.GLFW_KEY_LEFT) {
+        if (keyCode == InputConstants.KEY_LEFT) {
             setValue(value + (double) (1 / steps));
-        } else if (keyCode == GLFW.GLFW_KEY_RIGHT) {
+        } else if (keyCode == InputConstants.KEY_RIGHT) {
             setValue(value - (double) (1 / steps));
         }
         return false;
@@ -68,7 +68,7 @@ public class Slider extends AbstractWidget {
 
     public void setValue(double mouseX) {
         double temp = value;
-        value = roundValue(Mth.clamp(mouseX, 0.0D, 1.0D));
+        value = roundValue(Clamp.clamp(mouseX, 0.0D, 1.0D));
         if (temp != value) {
             applyValue();
         }

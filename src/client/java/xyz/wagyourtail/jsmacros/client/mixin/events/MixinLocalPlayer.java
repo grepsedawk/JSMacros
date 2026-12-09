@@ -33,6 +33,7 @@ import xyz.wagyourtail.jsmacros.client.api.event.impl.player.EventEXPChange;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.player.EventRiding;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.player.EventSignEdit;
 import xyz.wagyourtail.jsmacros.client.movement.MovementQueue;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 import java.util.Arrays;
 import java.util.List;
@@ -108,7 +109,7 @@ abstract class MixinLocalPlayer extends AbstractClientPlayer {
             } else {
                 signScreen = new SignEditScreen(sign, front, minecraft.isTextFilteringEnabled());
             }
-            minecraft.gui.setScreen(signScreen);
+            Mc.setScreen(minecraft, signScreen);
             for (int i = 0; i < 4; ++i) {
                 //noinspection DataFlowIssue
                 ((ISignEditScreen) signScreen).jsmacros_setLine(i, lines.get(i));

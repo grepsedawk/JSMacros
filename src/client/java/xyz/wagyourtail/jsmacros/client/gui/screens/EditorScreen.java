@@ -20,10 +20,11 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
+import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
 import xyz.wagyourtail.jsmacros.client.gui.editor.History;
 import xyz.wagyourtail.jsmacros.client.gui.editor.SelectCursor;
@@ -33,6 +34,7 @@ import xyz.wagyourtail.jsmacros.client.gui.editor.highlighting.impl.DefaultCodeC
 import xyz.wagyourtail.jsmacros.client.gui.editor.highlighting.impl.NoStyleCodeCompiler;
 import xyz.wagyourtail.jsmacros.client.gui.editor.highlighting.scriptimpl.ScriptCodeCompiler;
 import xyz.wagyourtail.jsmacros.client.gui.settings.SettingsOverlay;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.library.impl.classes.FileHandler;
 import xyz.wagyourtail.wagyourgui.BaseScreen;
 import xyz.wagyourtail.wagyourgui.elements.Button;
@@ -155,7 +157,7 @@ public class EditorScreen extends BaseScreen {
                 }
                 screen.cursor.updateStartIndex(startIndex, screen.history.current);
                 screen.cursor.updateEndIndex(finalEndIndex, screen.history.current);
-                mc.gui.setScreen(screen);
+                Mc.setScreen(mc, screen);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -192,7 +194,7 @@ public class EditorScreen extends BaseScreen {
                     startIndex = lineIndex + Math.min(lines[max].length(), endCol);
                 }
                 screen.cursor.updateEndIndex(startIndex, screen.history.current);
-                mc.gui.setScreen(screen);
+                Mc.setScreen(mc, screen);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -339,7 +341,7 @@ public class EditorScreen extends BaseScreen {
         int index;
         double currentPage;
         switch (keyCode) {
-            case GLFW.GLFW_KEY_BACKSPACE:
+            case InputConstants.KEY_BACKSPACE:
                 if (cursor.startIndex != cursor.endIndex) {
                     history.bkspacePos(cursor.startIndex, cursor.endIndex - cursor.startIndex);
                     compileRenderedText();
@@ -348,7 +350,7 @@ public class EditorScreen extends BaseScreen {
                     compileRenderedText();
                 }
                 return true;
-            case GLFW.GLFW_KEY_DELETE:
+            case InputConstants.KEY_DELETE:
                 if (cursor.startIndex != cursor.endIndex) {
                     history.deletePos(cursor.startIndex, cursor.endIndex - cursor.startIndex);
                     compileRenderedText();
@@ -357,7 +359,7 @@ public class EditorScreen extends BaseScreen {
                     compileRenderedText();
                 }
                 return true;
-            case GLFW.GLFW_KEY_HOME:
+            case InputConstants.KEY_HOME:
                 startSpaces = history.current.split("\n", -1)[cursor.startLine].split("[^\\s]", -1)[0];
                 if (cursor.startLineIndex <= startSpaces.length()) {
                     cursor.updateStartIndex(cursor.startIndex - cursor.startLineIndex, history.current);
@@ -375,7 +377,7 @@ public class EditorScreen extends BaseScreen {
                     if (scrollToPercent != null) scrollToPercent.accept(0D);
 */
                 return true;
-            case GLFW.GLFW_KEY_END:
+            case InputConstants.KEY_END:
                 int endLineLength = history.current.split("\n", -1)[cursor.endLine].length();
                 cursor.updateEndIndex(cursor.endIndex + (endLineLength - cursor.endLineIndex), history.current);
                 if (!event.hasShiftDown()) {
@@ -389,7 +391,7 @@ public class EditorScreen extends BaseScreen {
                     if (scrollToPercent != null) scrollToPercent.accept(1D);
 */
                 return true;
-            case GLFW.GLFW_KEY_LEFT:
+            case InputConstants.KEY_LEFT:
                 if (event.hasShiftDown()) {
                     if (cursor.arrowEnd && cursor.startIndex != cursor.endIndex) {
                         cursor.updateEndIndex(cursor.endIndex - 1, history.current);
@@ -410,7 +412,7 @@ public class EditorScreen extends BaseScreen {
                 }
                 scrollToCursor();
                 return true;
-            case GLFW.GLFW_KEY_RIGHT:
+            case InputConstants.KEY_RIGHT:
                 if (event.hasShiftDown()) {
                     if (cursor.arrowEnd || cursor.endIndex == cursor.startIndex) {
                         cursor.updateEndIndex(cursor.endIndex + 1, history.current);
@@ -431,7 +433,7 @@ public class EditorScreen extends BaseScreen {
                 }
                 scrollToCursor();
                 return true;
-            case GLFW.GLFW_KEY_UP:
+            case InputConstants.KEY_UP:
                 if (event.hasAltDown()) {
                     history.shiftLine(cursor.startLine, cursor.endLine - cursor.startLine + 1, false);
                     cursor.arrowEnd = false;
@@ -463,7 +465,7 @@ public class EditorScreen extends BaseScreen {
                 }
                 scrollToCursor();
                 return true;
-            case GLFW.GLFW_KEY_DOWN:
+            case InputConstants.KEY_DOWN:
                 if (event.hasAltDown()) {
                     history.shiftLine(cursor.startLine, cursor.endLine - cursor.startLine + 1, true);
                     cursor.arrowEnd = true;
@@ -499,7 +501,7 @@ public class EditorScreen extends BaseScreen {
                 }
                 scrollToCursor();
                 return true;
-            case GLFW.GLFW_KEY_Z:
+            case InputConstants.KEY_Z:
                 if (event.hasControlDown()) {
                     if (event.hasShiftDown()) {
                         int i = history.redo();
@@ -516,18 +518,18 @@ public class EditorScreen extends BaseScreen {
                     }
                 }
                 return true;
-            case GLFW.GLFW_KEY_Y:
+            case InputConstants.KEY_Y:
                 int i = history.redo();
 
                 if (i != -1) {
                     compileRenderedText();
                 }
-            case GLFW.GLFW_KEY_S:
+            case InputConstants.KEY_S:
                 if (event.hasControlDown()) {
                     save();
                 }
                 return true;
-            case GLFW.GLFW_KEY_ENTER:
+            case InputConstants.KEY_RETURN:
                 startSpaces = history.current.split("\n", -1)[cursor.startLine].split("[^\\s]", -1)[0];
                 if (cursor.startIndex != cursor.endIndex) {
                     history.replace(cursor.startIndex, cursor.endIndex - cursor.startIndex, "\n" + startSpaces);
@@ -538,7 +540,7 @@ public class EditorScreen extends BaseScreen {
 
                 compileRenderedText();
                 return true;
-            case GLFW.GLFW_KEY_TAB:
+            case InputConstants.KEY_TAB:
                 if (cursor.startIndex != cursor.endIndex || event.hasShiftDown()) {
                     history.tabLines(cursor.startLine, cursor.endLine - cursor.startLine + 1, event.hasShiftDown());
                 } else {
@@ -546,22 +548,22 @@ public class EditorScreen extends BaseScreen {
                 }
                 compileRenderedText();
                 return true;
-            case GLFW.GLFW_KEY_PAGE_UP:
+            case InputConstants.KEY_PAGEUP:
                 currentPage = scroll / (height - 24.0D);
-                scrollbar.scrollToPercent(Mth.clamp((currentPage - 1) / (calcTotalPages() - 1), 0, 1));
+                scrollbar.scrollToPercent(Clamp.clamp((currentPage - 1) / (calcTotalPages() - 1), 0, 1));
                 break;
-            case GLFW.GLFW_KEY_PAGE_DOWN:
+            case InputConstants.KEY_PAGEDOWN:
                 currentPage = scroll / (height - 24.0D);
-                scrollbar.scrollToPercent(Mth.clamp((currentPage + 1) / (calcTotalPages() - 1), 0, 1));
+                scrollbar.scrollToPercent(Clamp.clamp((currentPage + 1) / (calcTotalPages() - 1), 0, 1));
                 return true;
-            case GLFW.GLFW_KEY_RIGHT_BRACKET:
+            case InputConstants.KEY_RBRACKET:
                 if (event.hasControlDown()) {
                     history.tabLinesKeepCursor(cursor.startLine, cursor.startLineIndex, cursor.endLineIndex, cursor.endLine - cursor.startLine + 1, false);
                     compileRenderedText();
                     return true;
                 }
                 break;
-            case GLFW.GLFW_KEY_LEFT_BRACKET:
+            case InputConstants.KEY_LBRACKET:
                 if (event.hasControlDown()) {
                     history.tabLinesKeepCursor(cursor.startLine, cursor.startLineIndex, cursor.endLineIndex, cursor.endLine - cursor.startLine + 1, true);
                     compileRenderedText();
@@ -636,7 +638,7 @@ public class EditorScreen extends BaseScreen {
             int pagelength = lastLine - firstLine;
             double scrollLines = history.current.split("\n", -1).length - pagelength;
             cursorLine -= pagelength / 2;
-            scrollbar.scrollToPercent(Mth.clamp(cursorLine, 0, scrollLines) / scrollLines);
+            scrollbar.scrollToPercent(Clamp.clamp(cursorLine, 0, scrollLines) / scrollLines);
         }
     }
 
@@ -668,14 +670,14 @@ public class EditorScreen extends BaseScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horiz, double vert) {
         if (overlay == null && scrollbar != null) {
-            var ev = new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+            var ev = new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             scrollbar.mouseDragged(ev, 0, -vert * 2);
         }
         return super.mouseScrolled(mouseX, mouseY, horiz, vert);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractScreen(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         assert minecraft != null;
 
         drawContext.text(font, fileName, 2, 2, 0xFFFFFFFF);
@@ -716,11 +718,11 @@ public class EditorScreen extends BaseScreen {
 
         for (GuiEventListener b : ImmutableList.copyOf(this.children())) {
             if (b instanceof Renderable r) {
-                r.extractRenderState(drawContext, mouseX, mouseY, delta);
+                RenderElement.extractVanilla(r, drawContext, mouseX, mouseY, delta);
             }
         }
 
-        super.extractRenderState(drawContext, mouseX, mouseY, delta);
+        super.extractScreen(drawContext, mouseX, mouseY, delta);
     }
 
     private FormattedCharSequence trim(Component text) {
@@ -750,7 +752,7 @@ public class EditorScreen extends BaseScreen {
         if (!handled && overlay == null) {
             int btn = event.button();
             int index = getIndexPosition(event.x() - 30, event.y() - 12 + 1);
-            if (btn != 1 || (cursor.startIndex > index || cursor.endIndex < index)) {
+            if (btn != InputConstants.MOUSE_BUTTON_RIGHT || (cursor.startIndex > index || cursor.endIndex < index)) {
                 if (event.hasShiftDown()) {
                     if (index < cursor.dragStartIndex) {
                         cursor.updateEndIndex(cursor.dragStartIndex, history.current);
@@ -775,7 +777,7 @@ public class EditorScreen extends BaseScreen {
                     cursor.arrowLineIndex = cursor.startLineIndex;
                 }
             }
-            if (btn == 1) {
+            if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
                 openRClickMenu(index, (int) event.x(), (int) event.y());
             }
         }
@@ -832,7 +834,7 @@ public class EditorScreen extends BaseScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-        if (!(getFocused() instanceof Scrollbar) && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && overlay == null) {
+        if (!(getFocused() instanceof Scrollbar) && event.button() == InputConstants.MOUSE_BUTTON_LEFT && overlay == null) {
             int index = getIndexPosition(event.x() - 30, event.y() - 12);
             if (index == cursor.dragStartIndex) {
                 cursor.updateStartIndex(index, history.current);

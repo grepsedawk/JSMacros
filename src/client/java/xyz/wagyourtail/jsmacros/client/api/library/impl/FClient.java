@@ -29,6 +29,7 @@ import xyz.wagyourtail.jsmacros.client.api.helper.world.BlockHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.ServerInfoHelper;
 import xyz.wagyourtail.jsmacros.client.tick.TickBasedEvents;
 import xyz.wagyourtail.jsmacros.client.tick.TickSync;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.EventLockWatchdog;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.jsmacros.core.config.CoreConfigV2;
@@ -209,7 +210,7 @@ public class FClient extends PerExecLibrary {
             } else {
                 mc.disconnect(null, false);
             }
-            mc.createWorldOpenFlows().openWorld(folderName, () -> mc.gui.setScreen(new TitleScreen()));
+            mc.createWorldOpenFlows().openWorld(folderName, () -> Mc.setScreen(mc, new TitleScreen()));
         });
     }
 
@@ -271,15 +272,15 @@ public class FClient extends PerExecLibrary {
                     mc.level.disconnect(Component.nullToEmpty(""));
                 }
                 mc.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")), false);
-                mc.gui.setScreen(new TitleScreen());
+                Mc.setScreen(mc, new TitleScreen());
             }
             if (isInSingleplayer) {
-                mc.gui.setScreen(new TitleScreen());
+                Mc.setScreen(mc, new TitleScreen());
             } else if (mc.getCurrentServer() != null) {
                 if (mc.getCurrentServer().isRealm()) {
-                    mc.gui.setScreen(new RealmsMainScreen(new TitleScreen()));
+                    Mc.setScreen(mc, new RealmsMainScreen(new TitleScreen()));
                 } else {
-                    mc.gui.setScreen(new JoinMultiplayerScreen(new TitleScreen()));
+                    Mc.setScreen(mc, new JoinMultiplayerScreen(new TitleScreen()));
                 }
             }
             try {

@@ -5,6 +5,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import xyz.wagyourtail.doclet.DocletReplaceReturn;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 /**
@@ -110,7 +111,7 @@ public class StatusEffectHelper extends BaseHelper<MobEffectInstance> {
      * @since 1.8.4
      */
     public boolean isInstant() {
-        return base.getEffect().value().isInstantaneous();
+        return Mc.isInstantaneous(base.getEffect().value());
     }
 
     /**

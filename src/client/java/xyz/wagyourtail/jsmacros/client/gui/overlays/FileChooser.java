@@ -1,12 +1,12 @@
 package xyz.wagyourtail.jsmacros.client.gui.overlays;
 
 import com.google.common.collect.ImmutableList;
-import net.minecraft.util.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.wagyourgui.elements.Button;
 import xyz.wagyourtail.wagyourgui.elements.Scrollbar;
 import xyz.wagyourtail.wagyourgui.overlays.ConfirmOverlay;
@@ -151,7 +151,7 @@ public class FileChooser extends OverlayContainer {
         }))));
 
         this.addDrawableChild(new Button(x + 2, y + height - 14, w / 6, 12, textRenderer, 0, 0, 0x7FFFFFFF, 0xFFFFFFFF, Component.translatable("jsmacros.openfolder"), (btn) -> {
-            Util.getPlatform().openFile(directory);
+            Mc.openFile(directory);
         }));
 
         this.setDir(directory);
@@ -168,7 +168,7 @@ public class FileChooser extends OverlayContainer {
         fileObj file = new fileObj(f, new Button(x + 3 + (files.size() % 5 * (width - 12) / 5), topScroll + (files.size() / 5 * 12), (width - 12) / 5, 12, textRenderer, 0, 0, 0x7FFFFFFF, f.isDirectory() ? 0xFFFFFF00 : 0xFFFFFFFF, Component.literal(btnText), (btn) -> {
             selectFile(f);
         }));
-        file.btn.visible = topScroll + (files.size() / 5 * 12) >= y + 13 && topScroll + (files.size() / 5 * 12) <= y + height - 27;
+        Mc.setVisible(file.btn, topScroll + (files.size() / 5 * 12) >= y + 13 && topScroll + (files.size() / 5 * 12) <= y + height - 27);
         files.add(file);
         this.addDrawableChild(file.btn);
         scroll.setScrollPages((Math.ceil(files.size() / 5D) * 12) / (double) Math.max(1, height - 39));
@@ -177,7 +177,7 @@ public class FileChooser extends OverlayContainer {
     public void updateFilePos() {
         for (int i = 0; i < files.size(); ++i) {
             fileObj f = files.get(i);
-            f.btn.visible = topScroll + (i / 5 * 12) >= y + 13 && topScroll + (i / 5 * 12) <= y + height - 27;
+            Mc.setVisible(f.btn, topScroll + (i / 5 * 12) >= y + 13 && topScroll + (i / 5 * 12) <= y + height - 27);
             f.btn.setPos(x + 3 + (i % 5 * (width - 12) / 5), topScroll + (i / 5 * 12), (width - 12) / 5, 12);
         }
     }
@@ -199,7 +199,7 @@ public class FileChooser extends OverlayContainer {
         topScroll = y + 13 - (int) (page * (height - 27));
         int i = 0;
         for (fileObj fi : files) {
-            fi.btn.visible = topScroll + (i / 5 * 12) >= y + 13 && topScroll + (i / 5 * 12) <= y + height - 27;
+            Mc.setVisible(fi.btn, topScroll + (i / 5 * 12) >= y + 13 && topScroll + (i / 5 * 12) <= y + height - 27);
             fi.btn.setPos(x + 3 + (i % 5 * (width - 12) / 5), topScroll + (i / 5 * 12), (width - 12) / 5, 12);
             ++i;
         }
