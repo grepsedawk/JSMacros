@@ -26,6 +26,7 @@ import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderEleme
 import xyz.wagyourtail.jsmacros.client.api.classes.render.components.Text;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.BlockPosHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.EntityHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 import java.util.Iterator;
 import java.util.Objects;
@@ -325,7 +326,7 @@ public class Surface extends Draw2D implements RenderElement, RenderElement3D<Su
         matrices.translate(renderPos.x, renderPos.y, renderPos.z);
 
         if (rotateToPlayer) {
-            Vec3 cameraPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
+            Vec3 cameraPos = Mc.mainCamera(Minecraft.getInstance()).position();
             double pivotX = rotateCenter ? renderPos.x + (sizes.x / 2.0) : renderPos.x;
             double pivotY = rotateCenter ? renderPos.y - (sizes.y / 2.0) : renderPos.y;
             double pivotZ = renderPos.z;
@@ -457,7 +458,7 @@ public class Surface extends Draw2D implements RenderElement, RenderElement3D<Su
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    public void jsmacros_render2D(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         // This does nothing I guess?
     }
 

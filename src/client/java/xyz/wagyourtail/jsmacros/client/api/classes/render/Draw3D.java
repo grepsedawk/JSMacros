@@ -17,6 +17,7 @@ import xyz.wagyourtail.jsmacros.client.api.classes.render.components3d.TraceLine
 import xyz.wagyourtail.jsmacros.client.api.helper.world.BlockPosHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.EntityHelper;
 import xyz.wagyourtail.jsmacros.client.api.library.impl.FHud;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.classes.Registrable;
 
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ import java.util.List;
  * @since 1.0.6
  */
 @SuppressWarnings("unused")
-public class Draw3D implements Registrable<Draw3D> {
+public class Draw3D implements Registrable<Draw3D>, Draw3DCompatibility {
     private final List<RenderElement3D<?>> elements = new ArrayList<>();
 
     /**
@@ -699,7 +700,7 @@ public class Draw3D implements Registrable<Draw3D> {
 
     @DocletIgnore
     public void render(PoseStack matrixStack, SubmitNodeCollector collector, float tickDelta) {
-        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        Camera camera = Mc.mainCamera(Minecraft.getInstance());
         Vec3 cameraPos = camera.position();
 
         matrixStack.pushPose();

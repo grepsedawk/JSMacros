@@ -14,6 +14,7 @@ import xyz.wagyourtail.jsmacros.client.api.classes.render.Draw3D;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IDraw2D;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IScreen;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.ScriptScreen;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.Core;
 import xyz.wagyourtail.jsmacros.core.library.BaseLibrary;
 import xyz.wagyourtail.jsmacros.core.library.Library;
@@ -69,7 +70,7 @@ public class FHud extends BaseLibrary {
      */
     public void openScreen(@Nullable IScreen s) {
         net.minecraft.client.gui.screens.Screen screen = (net.minecraft.client.gui.screens.Screen) s;
-        mc.execute(() -> mc.gui.setScreen(screen));
+        mc.execute(() -> Mc.setScreen(mc, screen));
     }
 
     /**
@@ -79,7 +80,7 @@ public class FHud extends BaseLibrary {
      */
     @Nullable
     public IScreen getOpenScreen() {
-        return (IScreen) mc.gui.screen();
+        return (IScreen) Mc.screen(mc);
     }
 
     /**
@@ -155,7 +156,7 @@ public class FHud extends BaseLibrary {
     )
     @Nullable
     public String getOpenScreenName() {
-        return JsMacrosClient.getScreenName(mc.gui.screen());
+        return JsMacrosClient.getScreenName(Mc.screen(mc));
     }
 
     /**
@@ -163,7 +164,7 @@ public class FHud extends BaseLibrary {
      * @since 1.1.2
      */
     public boolean isContainer() {
-        return mc.gui.screen() instanceof AbstractContainerScreen;
+        return Mc.screen(mc) instanceof AbstractContainerScreen;
     }
 
     /**
@@ -280,7 +281,7 @@ public class FHud extends BaseLibrary {
      * @since 1.1.3
      */
     public double getMouseX() {
-        return mc.mouseHandler.xpos() * (double) mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
+        return mc.mouseHandler.getScaledXPos(mc.getWindow());
     }
 
     /**
@@ -288,7 +289,7 @@ public class FHud extends BaseLibrary {
      * @since 1.1.3
      */
     public double getMouseY() {
-        return mc.mouseHandler.ypos() * (double) mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
+        return mc.mouseHandler.getScaledYPos(mc.getWindow());
     }
 
     /**

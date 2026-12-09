@@ -14,6 +14,7 @@ import xyz.wagyourtail.jsmacros.client.api.event.impl.player.EventFallFlying;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.player.EventHeldItemChange;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.world.EventTick;
 import xyz.wagyourtail.jsmacros.client.api.library.impl.FClient;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 public class TickBasedEvents {
     private static ItemStack mainHand = ItemStack.EMPTY;
@@ -48,11 +49,11 @@ public class TickBasedEvents {
     }
 
     public static void onTick(Minecraft mc) {
-        if (JsMacrosClient.keyBinding.consumeClick() && mc.gui.screen() == null) {
+        if (JsMacrosClient.keyBinding.consumeClick() && Mc.screen(mc) == null) {
             if (JsMacrosClient.prevScreen == null) {
                 JsMacrosClient.prevScreen = new KeyMacrosScreen(null);
             }
-            mc.gui.setScreen(JsMacrosClient.prevScreen);
+            Mc.setScreen(mc, JsMacrosClient.prevScreen);
         }
 
         FClient.tickSynchronizer.tick();

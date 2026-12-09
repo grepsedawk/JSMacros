@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -22,7 +23,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -58,6 +59,7 @@ import xyz.wagyourtail.jsmacros.client.api.helper.world.ScoreboardsHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.BossBarHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.EntityHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.PlayerEntityHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.Core;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.jsmacros.core.library.BaseLibrary;
@@ -375,10 +377,10 @@ public class FWorld extends BaseLibrary {
         ClientLevel world = mc.level;
         if (world == null) return;
         int xStart = pos.getX() - radius;
-        int yStart = Mth.clamp(world.getMinY(), pos.getY() - radius, world.getHeight());
+        int yStart = Clamp.clamp(world.getMinY(), pos.getY() - radius, world.getHeight());
         int zStart = pos.getZ() - radius;
         int xEnd = pos.getX() + radius;
-        int yEnd = Mth.clamp(world.getMinY(), pos.getY() + radius, world.getHeight());
+        int yEnd = Clamp.clamp(world.getMinY(), pos.getY() + radius, world.getHeight());
         int zEnd = pos.getZ() + radius;
         int radiusSq = radius * radius;
 
@@ -423,7 +425,7 @@ public class FWorld extends BaseLibrary {
     public void iterateBox(BlockPosHelper pos1, BlockPosHelper pos2, boolean ignoreAir, MethodWrapper<BlockDataHelper, ?, ?, ?> callback) {
         ClientLevel world = mc.level;
         if (world == null) return;
-        BlockPos.betweenClosedStream(pos1.getRaw().atY(Mth.clamp(world.getMinY(), pos1.getY(), world.getHeight())), pos2.getRaw().atY(Mth.clamp(world.getMinY(), pos2.getY(), world.getHeight()))).forEach(bp -> {
+        BlockPos.betweenClosedStream(pos1.getRaw().atY(Clamp.clamp(world.getMinY(), pos1.getY(), world.getHeight())), pos2.getRaw().atY(Clamp.clamp(world.getMinY(), pos2.getY(), world.getHeight()))).forEach(bp -> {
             BlockState state = world.getBlockState(bp);
             if (ignoreAir && state.isAir()) {
                 return;
@@ -838,9 +840,8 @@ public class FWorld extends BaseLibrary {
      */
     @DocletReplaceParams("id: CanOmitNamespace<SoundId>, volume: double, pitch: double")
     public void playSound(String id, double volume, double pitch) {
-        SoundEvent sound = SoundEvent.createVariableRangeEvent(Identifier.parse(id));
-        assert sound != null;
-        mc.execute(() -> mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, (float) pitch, (float) volume)));
+        Identifier sound = Identifier.parse(id);
+        mc.execute(() -> mc.getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.UI, (float) volume, (float) pitch, SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true)));
     }
 
     /**
@@ -869,7 +870,7 @@ public class FWorld extends BaseLibrary {
      */
     public Map<String, BossBarHelper> getBossBars() {
         assert mc.gui != null;
-        Map<UUID, LerpingBossEvent> bars = ImmutableMap.copyOf(mc.gui.hud.getBossOverlay().events);
+        Map<UUID, LerpingBossEvent> bars = ImmutableMap.copyOf(Mc.bossOverlay(mc).events);
         Map<String, BossBarHelper> out = new HashMap<>();
         for (Map.Entry<UUID, LerpingBossEvent> e : ImmutableList.copyOf(bars.entrySet())) {
             out.put(e.getKey().toString(), new BossBarHelper(e.getValue()));
@@ -954,7 +955,7 @@ public class FWorld extends BaseLibrary {
      */
     @Nullable
     public TextHelper getTabListHeader() {
-        return TextHelper.wrap(((IPlayerListHud) mc.gui.hud.getTabList()).jsmacros_getHeader());
+        return TextHelper.wrap(((IPlayerListHud) Mc.tabList(mc)).jsmacros_getHeader());
     }
 
     /**
@@ -963,7 +964,7 @@ public class FWorld extends BaseLibrary {
      */
     @Nullable
     public TextHelper getTabListFooter() {
-        return TextHelper.wrap(((IPlayerListHud) mc.gui.hud.getTabList()).jsmacros_getFooter());
+        return TextHelper.wrap(((IPlayerListHud) Mc.tabList(mc)).jsmacros_getFooter());
     }
 
     /**

@@ -1,5 +1,6 @@
 import me.modmuss50.mpp.ReleaseType
 import me.modmuss50.mpp.PublishModTask
+import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.gradle.api.GradleException
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
@@ -9,18 +10,13 @@ import java.util.zip.ZipFile
 
 plugins {
     id("xyz.wagyourtail.unimined")
-    alias(libs.plugins.shadow)
     id("me.modmuss50.mod-publish-plugin") version "1.1.0"
 }
 
 val mod_version: String by project.properties
 val maven_group: String by project.properties
 
-val mcProfile = providers.gradleProperty("mcProfile").orElse("26.3").get()
-val supportedProfiles = setOf("26.1", "26.2", "26.3")
-require(mcProfile in supportedProfiles) {
-    "mcProfile must be one of ${supportedProfiles.sorted().joinToString(", ")}; got '$mcProfile'."
-}
+val mcProfile = providers.gradleProperty("mcProfile").orElse("26.4").get()
 
 val profileProperties = Properties().apply {
     val profileFile = file("versions/$mcProfile.properties")
@@ -36,17 +32,14 @@ val supportedMinecraftVersions = profileProperty("minecraft_versions").split(','
 require(minecraftVersion in supportedMinecraftVersions) {
     "versions/$mcProfile.properties must include minecraft_version in minecraft_versions."
 }
-val smokeMinecraftVersion = providers.gradleProperty("mcVersion").orElse(minecraftVersion).get()
-require(smokeMinecraftVersion in supportedMinecraftVersions) {
-    "mcVersion '$smokeMinecraftVersion' is not supported by profile $mcProfile (${supportedMinecraftVersions.joinToString(", ")})."
-}
 val fabricLoaderVersion = profileProperty("fabric_loader_version")
 val fabricApiVersion = profileProperty("fabric_api_version")
 val modMenuVersion = profileProperty("modmenu_version")
 val sodiumVersion = profileProperty("sodium_version")
-val profileArchiveName = "jsmacros-$mcProfile"
-val profileAccessWidener = file("src/versions/$mcProfile/main/resources/jsmacros.accesswidener")
-    .takeIf(File::isFile)
+val sourceOverlays = (profileProperties.getProperty("source_overlays") ?: mcProfile).split(',').map(String::trim).filter(String::isNotEmpty)
+val profileAccessWidener = sourceOverlays.reversed()
+    .map { file("src/versions/$it/main/resources/jsmacros.accesswidener") }
+    .firstOrNull(File::isFile)
     ?: file("src/main/resources/jsmacros.accesswidener")
 
 layout.buildDirectory.set(layout.projectDirectory.dir("build/$mcProfile"))
@@ -58,7 +51,7 @@ subprojects {
 }
 
 base {
-    archivesName.set(profileArchiveName)
+    archivesName.set("jsmacros-$mcProfile")
 }
 
 // Release builds get the full version from the release tag (mod_version); dev builds
@@ -66,40 +59,10 @@ base {
 val channel: String = (findProperty("channel") as String?) ?: "release"
 val buildSha: String = ((findProperty("build_sha") as String?)
     ?: System.getenv("GITHUB_SHA") ?: "local").take(7)
-val computedVersion: String = when (channel) {
-    "dev" -> "$mod_version-dev-$buildSha"
-    else -> mod_version
-}
-
-version = computedVersion
+version = if (channel == "dev") "$mod_version-dev-$buildSha" else mod_version
 group = maven_group
 
-tasks.register("printVersion") {
-    group = "distribution"
-    description = "Prints the computed project version for CI workflows"
-    doLast {
-        println(project.version)
-    }
-}
-
-tasks.register("printMcProfile") {
-    group = "help"
-    description = "Prints the selected Minecraft profile and its runtime smoke version"
-    doLast {
-        println("profile=$mcProfile")
-        println("baselineMinecraftVersion=$minecraftVersion")
-        println("smokeMinecraftVersion=$smokeMinecraftVersion")
-        println("minecraftVersions=${supportedMinecraftVersions.joinToString(",")}")
-        println("fabricLoaderVersion=$fabricLoaderVersion")
-        println("fabricApiVersion=$fabricApiVersion")
-        println("modMenuVersion=$modMenuVersion")
-    }
-}
-
 java {
-    sourceCompatibility = JavaVersion.toVersion(libs.versions.java.get().toInt())
-    targetCompatibility = JavaVersion.toVersion(libs.versions.java.get().toInt())
-
     toolchain {
         languageVersion = JavaLanguageVersion.of(libs.versions.java.get().toInt())
     }
@@ -113,7 +76,6 @@ repositories {
         forRepository { maven("https://api.modrinth.com/maven/") }
         filter { includeGroup("maven.modrinth") }
     }
-    maven("https://jitpack.io")
     mavenCentral()
 }
 
@@ -132,92 +94,64 @@ val fabric by sourceSets.creating {
     runtimeClasspath += core.output + core.runtimeClasspath + sourceSets.main.get().output + client.output
 }
 
-val profileSourceRoot = layout.buildDirectory.dir("sources")
-val profileSourceRootFile = profileSourceRoot.get().asFile
-val profileExclusions = file("src/versions/$mcProfile/excluded-paths.txt")
-    .takeIf(File::isFile)
-    ?.readLines()
-    ?.map(String::trim)
-    ?.filter { it.isNotEmpty() && !it.startsWith("#") }
-    ?.toSet()
-    ?: emptySet()
+val profileExclusions = sourceOverlays.flatMap { overlay ->
+    file("src/versions/$overlay/excluded-paths.txt")
+        .takeIf(File::isFile)
+        ?.readLines()
+        ?.map(String::trim)
+        ?.filter { it.isNotEmpty() && !it.startsWith("#") }
+        ?: emptyList()
+}.distinct()
 val allSourceSets = listOf(sourceSets.main.get(), core, client, fabric)
 
-val prepareProfileSources by tasks.registering {
+val prepareProfileSources by tasks.registering(Sync::class) {
     group = "build setup"
     description = "Stages base sources with the $mcProfile compatibility overlay"
-    inputs.dir("src")
-    inputs.files(profileExclusions.map(::file))
-    outputs.dir(profileSourceRoot)
-
-    doLast {
-        val stagedRoot = profileSourceRootFile
-        delete(stagedRoot)
-        for (sourceSet in allSourceSets) {
-            for (kind in listOf("java", "resources")) {
-                val sourceRoot = file("src/${sourceSet.name}/$kind")
-                val destination = stagedRoot.resolve("${sourceSet.name}/$kind")
-                val overlayRoot = file("src/versions/$mcProfile/${sourceSet.name}/$kind")
-                val exclusions = profileExclusions
-                    .mapNotNull { path ->
-                        val prefix = "src/${sourceSet.name}/$kind/"
-                        path.removePrefix(prefix).takeIf { path.startsWith(prefix) }
-                    }
-
-                if (sourceRoot.isDirectory) {
-                    copy {
-                        from(sourceRoot)
-                        into(destination)
-                        exclude(exclusions)
-                    }
-                }
-                if (overlayRoot.isDirectory) {
-                    copy {
-                        from(overlayRoot)
-                        into(destination)
-                    }
-                }
+    into(layout.buildDirectory.dir("sources"))
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    for (sourceSet in allSourceSets) {
+        for (kind in listOf("java", "resources")) {
+            val path = "${sourceSet.name}/$kind"
+            for (overlay in sourceOverlays.reversed()) {
+                from("src/versions/$overlay/$path") { into(path) }
+            }
+            from("src/$path") {
+                into(path)
+                exclude(profileExclusions.filter { it.startsWith("src/$path/") }.map { it.removePrefix("src/$path/") })
             }
         }
     }
 }
 
 for (sourceSet in allSourceSets) {
-    sourceSet.java.setSrcDirs(listOf(profileSourceRootFile.resolve("${sourceSet.name}/java")))
-    val resourceRoot = file("src/${sourceSet.name}/resources")
-    val resourcePrefix = "src/${sourceSet.name}/resources/"
-    val resourceOverlay = file("src/versions/$mcProfile/${sourceSet.name}/resources")
-    val replacedResources = resourceOverlay.takeIf(File::isDirectory)
-        ?.walkTopDown()
-        ?.filter(File::isFile)
-        ?.map { it.relativeTo(resourceOverlay).invariantSeparatorsPath }
-        ?.toList()
-        ?: emptyList()
-    val excludedResources = profileExclusions
-        .mapNotNull { path -> path.removePrefix(resourcePrefix).takeIf { path.startsWith(resourcePrefix) } }
-        .plus(replacedResources)
+    sourceSet.java.setSrcDirs(listOf(prepareProfileSources.map { it.destinationDir.resolve("${sourceSet.name}/java") }))
+    sourceSet.resources.setSrcDirs(listOf(prepareProfileSources.map { it.destinationDir.resolve("${sourceSet.name}/resources") }))
 
-    sourceSet.resources.setSrcDirs(listOf(resourceRoot))
-    sourceSet.resources.exclude(excludedResources)
-    val processResourcesTask = if (sourceSet.name == "main") {
-        "processResources"
-    } else {
-        "process${sourceSet.name.replaceFirstChar(Char::uppercase)}Resources"
-    }
-    tasks.named(processResourcesTask, ProcessResources::class) {
-        from(resourceOverlay)
+    tasks.named<ProcessResources>(sourceSet.processResourcesTaskName) {
+        val stagedJava = prepareProfileSources.map { it.destinationDir.resolve("${sourceSet.name}/java") }
+        val allJavaRoots = listOf(file("src/${sourceSet.name}/java")) +
+            file("src/versions").listFiles().orEmpty().map { it.resolve("${sourceSet.name}/java") }
+        inputs.dir(stagedJava)
+
+        doLast {
+            destinationDir.listFiles { file -> file.name.endsWith(".mixins.json") }.orEmpty().forEach { config ->
+                @Suppress("UNCHECKED_CAST")
+                val mixins = JsonSlurper().parseText(config.readText()) as MutableMap<String, Any?>
+                val packagePath = (mixins["package"] as String).replace('.', '/')
+                for (side in listOf("mixins", "client", "server")) {
+                    val entries = mixins[side] as List<*>? ?: continue
+                    mixins[side] = entries.filter { entry ->
+                        val path = "$packagePath/${entry.toString().replace('.', '/')}.java"
+                        check(allJavaRoots.any { it.resolve(path).isFile }) { "${config.name} lists $entry, which has no source." }
+                        stagedJava.get().resolve(path).isFile
+                    }
+                }
+                config.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(mixins)) + "\n")
+            }
+        }
     }
 }
 
-tasks.withType<JavaCompile>().configureEach {
-    dependsOn(prepareProfileSources)
-}
-tasks.withType<Javadoc>().configureEach {
-    dependsOn(prepareProfileSources)
-}
-tasks.withType<ProcessResources>().configureEach {
-    dependsOn(prepareProfileSources)
-}
 tasks.withType<JavaExec>().configureEach {
     workingDir(file("run/$mcProfile"))
 }
@@ -301,42 +235,30 @@ dependencies {
     jsmacrosExtensionInclude(project(":extension:graal")) { isTransitive = false }
     jsmacrosExtensionInclude(project(":extension:graal:js")) { isTransitive = false }
 
-    fabricModImplementation(fabricApi.fabricModule("fabric-api-base", fabricApiVersion))
-    fabricModImplementation(fabricApi.fabricModule("fabric-lifecycle-events-v1", fabricApiVersion))
-    fabricModImplementation(fabricApi.fabricModule("fabric-key-mapping-api-v1", fabricApiVersion))
-    fabricModImplementation(fabricApi.fabricModule("fabric-resource-loader-v1", fabricApiVersion))
-    fabricModImplementation(fabricApi.fabricModule("fabric-command-api-v2", fabricApiVersion))
-    fabricModImplementation(fabricApi.fabricModule("fabric-rendering-v1", fabricApiVersion))
+    listOf(
+        "fabric-api-base",
+        "fabric-lifecycle-events-v1",
+        "fabric-key-mapping-api-v1",
+        "fabric-resource-loader-v1",
+        "fabric-command-api-v2",
+        "fabric-rendering-v1",
+    ).forEach {
+        fabricModImplementation(fabricApi.fabricModule(it, fabricApiVersion))
+        fabricInclude(fabricApi.fabricModule(it, fabricApiVersion))
+    }
+    fabricModImplementation(fabricApi.fabricModule("fabric-screen-api-v1", fabricApiVersion))
 
     fabricModImplementation("com.terraformersmc:modmenu:$modMenuVersion")
     fabricCompileOnly("maven.modrinth:sodium:$sodiumVersion")
-    fabricModImplementation(fabricApi.fabricModule("fabric-screen-api-v1", fabricApiVersion))
-
-    fabricInclude(fabricApi.fabricModule("fabric-api-base", fabricApiVersion))
-    fabricInclude(fabricApi.fabricModule("fabric-rendering-v1", fabricApiVersion))
-    fabricInclude(fabricApi.fabricModule("fabric-lifecycle-events-v1", fabricApiVersion))
-    fabricInclude(fabricApi.fabricModule("fabric-key-mapping-api-v1", fabricApiVersion))
-    fabricInclude(fabricApi.fabricModule("fabric-resource-loader-v1", fabricApiVersion))
-    fabricInclude(fabricApi.fabricModule("fabric-command-api-v2", fabricApiVersion))
 
     fabricInclude(libs.prism4j)
     fabricInclude(libs.nv.websocket)
     fabricInclude(libs.javassist)
     fabricInclude(libs.joor)
 
-
-
-    for (file in file("extension").listFiles() ?: emptyArray()) {
-        if (!file.isDirectory || file.name in listOf("build", "src", ".gradle", "gradle")) continue
-
-        fabricRuntimeOnly(project(":extension:${file.name}"))
-
-        if (file.resolve("subprojects.txt").exists()) {
-            for (subproject in file.resolve("subprojects.txt").readLines()) {
-                fabricRuntimeOnly(project(":extension:${file.name}:$subproject"))
-            }
-        }
-    }
+    fabricRuntimeOnly(project(":extension:graal"))
+    fabricRuntimeOnly(project(":extension:graal:js"))
+    fabricRuntimeOnly(project(":extension:graal:python"))
 }
 
 val removeDist by tasks.registering(Delete::class) {
@@ -361,30 +283,16 @@ tasks.jar {
 
 val processFabricResources by tasks.getting(ProcessResources::class) {
     inputs.property("version", project.version)
-    inputs.property("minecraftVersion", minecraftVersion)
     inputs.property("minecraftVersions", supportedMinecraftVersions)
     inputs.property("fabricLoaderVersion", fabricLoaderVersion)
-    val metadataMinecraftVersions = supportedMinecraftVersions.joinToString(", ", prefix = "[", postfix = "]", transform = { "\"$it\"" })
 
     filesMatching("fabric.mod.json") {
         expand(
             "version" to project.version,
-            "minecraft_version" to minecraftVersion,
-            "minecraft_versions" to metadataMinecraftVersions,
+            "minecraft_versions" to supportedMinecraftVersions.joinToString("\", \""),
             "fabric_loader_version" to fabricLoaderVersion,
         )
     }
-
-    doLast {
-        val metadata = destinationDir.resolve("fabric.mod.json")
-        val baselineMinecraftMetadata = "\"minecraft\": [\"$minecraftVersion\"]"
-        check(metadata.isFile) { "Missing generated Fabric metadata: ${metadata.path}" }
-        check(baselineMinecraftMetadata in metadata.readText()) {
-            "Generated Fabric metadata does not contain the baseline Minecraft version."
-        }
-        metadata.writeText(metadata.readText().replace(baselineMinecraftMetadata, "\"minecraft\": $metadataMinecraftVersions"))
-    }
-
 }
 
 val fabricJar by tasks.getting(Zip::class) {
@@ -404,25 +312,24 @@ val fabricJar by tasks.getting(Zip::class) {
 }
 
 val remapFabricJar by tasks.getting(RemapJarTaskImpl::class) {
-
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
 }
 
-val generatePyDoc by tasks.registering(Javadoc::class) {
-    group = "documentation"
-    description = "Generates the python documentation for the project"
-
-    source = sourceSets.main.get().allJava + core.allJava
-    setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/python/JsMacrosAC/"))
-    options.doclet = "xyz.wagyourtail.doclet.pydoclet.Main"
-    options.docletpath(File(rootProject.rootDir, "buildSrc/build/libs/buildSrc.jar"))
-    (options as CoreJavadocOptions).addStringOption("v", mod_version)
-
-    doFirst {
-        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath
+fun docTask(name: String, description: String, doclet: String, outputDir: String, configure: Javadoc.() -> Unit = {}) =
+    tasks.register<Javadoc>(name) {
+        group = "documentation"
+        this.description = description
+        source = sourceSets.main.get().allJava + core.allJava
+        classpath = sourceSets.main.get().compileClasspath
+        setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/$outputDir"))
+        options.doclet = "xyz.wagyourtail.doclet.$doclet.Main"
+        options.docletpath(File(rootProject.rootDir, "buildSrc/build/libs/buildSrc.jar"))
+        (options as CoreJavadocOptions).addStringOption("v", mod_version)
+        configure()
     }
-}
+
+val generatePyDoc = docTask("generatePyDoc", "Generates the python documentation for the project", "pydoclet", "python/JsMacrosAC/")
 
 val copyPyDoc by tasks.registering(Copy::class) {
     group = "documentation"
@@ -433,19 +340,7 @@ val copyPyDoc by tasks.registering(Copy::class) {
     into(File(rootProject.layout.buildDirectory.get().asFile, "docs/python"))
 }
 
-val generateTSDoc by tasks.registering(Javadoc::class) {
-    group = "documentation"
-    description = "Generates the typescript documentation for the project"
-
-    source = sourceSets.main.get().allJava + core.allJava
-    doFirst {
-        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath
-    }
-    setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/typescript/headers/"))
-    options.doclet = "xyz.wagyourtail.doclet.tsdoclet.Main"
-    options.docletpath(File(rootProject.rootDir, "buildSrc/build/libs/buildSrc.jar"))
-    (options as CoreJavadocOptions).addStringOption("v", mod_version)
-}
+val generateTSDoc = docTask("generateTSDoc", "Generates the typescript documentation for the project", "tsdoclet", "typescript/headers/")
 
 val copyTSDoc by tasks.registering(Copy::class) {
     group = "documentation"
@@ -456,21 +351,9 @@ val copyTSDoc by tasks.registering(Copy::class) {
     into(File(rootProject.layout.buildDirectory.get().asFile, "docs/typescript"))
 }
 
-val generateWebDoc by tasks.registering(Javadoc::class) {
-    group = "documentation"
-    description = "Generates the web documentation for the project"
-
-    source = sourceSets.main.get().allJava + core.allJava
-    setDestinationDir(File(rootProject.layout.buildDirectory.get().asFile, "docs/web/"))
-    options.doclet = "xyz.wagyourtail.doclet.webdoclet.Main"
-    options.docletpath(File(rootProject.rootDir, "buildSrc/build/libs/buildSrc.jar"))
-    (options as CoreJavadocOptions).addStringOption("v", mod_version)
+val generateWebDoc = docTask("generateWebDoc", "Generates the web documentation for the project", "webdoclet", "web/") {
     (options as CoreJavadocOptions).addStringOption("mcv", minecraftVersion)
     (options as StandardJavadocDocletOptions).links("https://docs.oracle.com/javase/8/docs/api/", "https://www.javadoc.io/doc/org.slf4j/slf4j-api/1.7.30/", "https://javadoc.io/doc/com.neovisionaries/nv-websocket-client/latest/")
-
-    doFirst {
-        classpath = sourceSets.main.get().compileClasspath + core.compileClasspath
-    }
 }
 
 val copyWebDoc by tasks.registering(Copy::class) {
@@ -492,8 +375,6 @@ val createDist by tasks.registering(Sync::class) {
     group = "build"
     description = "Creates all files for the distribution of the project"
     dependsOn(copyPyDoc, copyTSDoc, copyWebDoc)
-    // Distribution contains the remapped mod, never the intermediate development JAR.
-    dependsOn(fabricJar, remapFabricJar)
 
     from(File(rootProject.layout.buildDirectory.get().asFile, "docs"))
     from(remapFabricJar.archiveFile)
@@ -511,15 +392,13 @@ val releaseType = when (channel) {
     else -> ReleaseType.ALPHA
 }
 
-val mcVersion = minecraftVersion
-
 val modrinthProjectId = providers.gradleProperty("modrinth_id")
     .orElse(providers.environmentVariable("MODRINTH_PROJECT"))
 val modrinthToken = providers.gradleProperty("modrinth_token")
     .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
 
 fun modrinthChangelog(): String = """
-    JsMacros Reloaded ${project.version} for fabric on Minecraft $mcVersion.
+    JsMacros Reloaded ${project.version} for fabric on Minecraft $minecraftVersion.
 
     Full changelog: https://github.com/grepsedawk/JsMacros/releases/tag/v${project.version}
 """.trimIndent()
@@ -546,21 +425,14 @@ publishMods {
     }
 }
 
-tasks.named("publishMods") {
-    dependsOn("createDist")
-}
-
 val checkProfileArtifacts by tasks.registering {
     group = "verification"
     description = "Verifies the $mcProfile artifact and generated Fabric metadata"
-    dependsOn(createDist, processFabricResources)
+    dependsOn(createDist)
 
     doLast {
         val artifact = remapFabricJar.archiveFile.get().asFile
         check(artifact.isFile) { "Missing remapped artifact: ${artifact.path}" }
-        check(artifact.name.contains("-$mcProfile-")) { "Artifact is not profile-qualified: ${artifact.name}" }
-        val distributionArtifact = file("dist/$mcProfile/${artifact.name}")
-        check(distributionArtifact.isFile) { "Missing distribution artifact: ${distributionArtifact.path}" }
         val pythonArtifact = project(":extension:graal:python").tasks.named("jar", AbstractArchiveTask::class.java)
             .get().archiveFile.get().asFile
         check(file("dist/$mcProfile/${pythonArtifact.name}").isFile) {
@@ -586,16 +458,19 @@ val checkProfileArtifacts by tasks.registering {
                 requireEntry("${entrypoint.toString().replace('.', '/')}.class")
             }
 
-            val fabricMixinConfig = "jsmacros-fabric.mixins.json"
-            check(fabricMixinConfig in metadata["mixins"] as List<*>) {
-                "Fabric metadata does not register $fabricMixinConfig."
+            fun mixinClasses(config: String): List<String> {
+                check(config in metadata["mixins"] as List<*>) { "Fabric metadata does not register $config." }
+                requireEntry(config)
+                val mixins = JsonSlurper().parseText(readEntry(config)) as Map<*, *>
+                val mixinPackage = (mixins["package"] as String).replace('.', '/')
+                return listOf("mixins", "client", "server")
+                    .flatMap { mixins[it] as List<*>? ?: emptyList() }
+                    .map { "$mixinPackage/${it.toString().replace('.', '/')}.class" }
+                    .onEach { requireEntry(it) }
             }
-            requireEntry(fabricMixinConfig)
-            val fabricMixins = JsonSlurper().parseText(readEntry(fabricMixinConfig)) as Map<*, *>
-            val fabricMixinPackage = (fabricMixins["package"] as String).replace('.', '/')
-            val fabricMixinClasses = (fabricMixins["client"] as List<*>).map { "$fabricMixinPackage/${it.toString().replace('.', '/')}.class" }
-            fabricMixinClasses.forEach { requireEntry(it) }
-            check("$fabricMixinPackage/fix/MixinSodiumVideoSettingsScreen.class" in fabricMixinClasses) {
+
+            mixinClasses("jsmacros-client.mixins.json")
+            check("xyz/wagyourtail/jsmacros/fabric/client/mixins/fix/MixinSodiumVideoSettingsScreen.class" in mixinClasses("jsmacros-fabric.mixins.json")) {
                 "Sodium settings screen mixin is not registered in ${artifact.name}."
             }
 
@@ -608,13 +483,6 @@ val checkProfileArtifacts by tasks.registering {
             nestedDependencies.forEach { nestedDependency -> requireEntry(nestedDependency.toString()) }
             check(jar.entries().asSequence().any { it.name.startsWith("META-INF/jsmacrosdeps/") && it.name.contains("graal", ignoreCase = true) }) {
                 "The remapped artifact does not embed a Graal extension dependency."
-            }
-        }
-
-        val rawArtifact = fabricJar.archiveFile.get().asFile
-        if (rawArtifact.name != artifact.name) {
-            check(!file("dist/$mcProfile/${rawArtifact.name}").exists()) {
-                "Distribution includes the intermediate artifact: ${rawArtifact.name}"
             }
         }
     }

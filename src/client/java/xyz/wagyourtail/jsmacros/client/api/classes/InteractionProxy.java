@@ -3,7 +3,7 @@ package xyz.wagyourtail.jsmacros.client.api.classes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -142,9 +142,9 @@ public class InteractionProxy {
                 if (override.getType() != HitResult.Type.BLOCK) return false;
                 BlockPos pos = ((BlockHitResult) override).getBlockPos();
                 return campos.distanceToSqr(
-                        Mth.clamp(campos.x, pos.getX(), pos.getX() + 1),
-                        Mth.clamp(campos.y, pos.getY(), pos.getY() + 1),
-                        Mth.clamp(campos.z, pos.getZ(), pos.getZ() + 1)
+                        Clamp.clamp(campos.x, pos.getX(), pos.getX() + 1),
+                        Clamp.clamp(campos.y, pos.getY(), pos.getY() + 1),
+                        Clamp.clamp(campos.z, pos.getZ(), pos.getZ() + 1)
                 ) < blockReach * blockReach;
             }
         }

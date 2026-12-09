@@ -2,6 +2,7 @@ package xyz.wagyourtail.jsmacros.client.api.classes.render.components;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import org.joml.Matrix3x2fStack;
@@ -15,6 +16,19 @@ public interface RenderElement extends Renderable {
     Minecraft mc = Minecraft.getInstance();
 
     int getZIndex();
+
+    @DocletIgnore
+    default void jsmacros_render2D(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {}
+
+    @Override
+    default void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+        jsmacros_render2D(drawContext, mouseX, mouseY, delta);
+    }
+
+    @DocletIgnore
+    static void extractVanilla(Renderable renderable, GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+        renderable.extractRenderState(drawContext, mouseX, mouseY, delta);
+    }
 
     /**
      * Render this element in 3D world space using PoseStack + MultiBufferSource.

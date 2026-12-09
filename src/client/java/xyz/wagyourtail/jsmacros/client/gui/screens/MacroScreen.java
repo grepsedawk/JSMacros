@@ -9,8 +9,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
+import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
 import xyz.wagyourtail.jsmacros.client.gui.containers.MacroContainer;
 import xyz.wagyourtail.jsmacros.client.gui.containers.MacroListTopbar;
@@ -18,6 +19,7 @@ import xyz.wagyourtail.jsmacros.client.gui.overlays.AboutOverlay;
 import xyz.wagyourtail.jsmacros.client.gui.overlays.EventChooser;
 import xyz.wagyourtail.jsmacros.client.gui.overlays.FileChooser;
 import xyz.wagyourtail.jsmacros.client.gui.settings.SettingsOverlay;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.config.ScriptTrigger;
 import xyz.wagyourtail.wagyourgui.BaseScreen;
 import xyz.wagyourtail.wagyourgui.containers.MultiElementContainer;
@@ -51,22 +53,22 @@ public class MacroScreen extends BaseScreen {
         macros.clear();
         keyScreen = this.addDrawableChild(new Button(0, 0, this.width / 6 - 1, 20, font, 0, 0xFF000000, 0x7FFFFFFF, 0xFFFFFFFF, Component.translatable("jsmacros.keys"), btn -> {
             assert minecraft != null;
-            if (minecraft.gui.screen().getClass() != KeyMacrosScreen.class) {
-                minecraft.gui.setScreen(new KeyMacrosScreen(this));
+            if (Mc.screen(minecraft).getClass() != KeyMacrosScreen.class) {
+                Mc.setScreen(minecraft, new KeyMacrosScreen(this));
             }
         }));
 
         eventScreen = this.addDrawableChild(new Button(this.width / 6 + 1, 0, this.width / 6 - 1, 20, font, 0, 0xFF000000, 0x7FFFFFFF, 0xFFFFFFFF, Component.translatable("jsmacros.events"), btn -> {
             assert minecraft != null;
-            if (minecraft.gui.screen().getClass() != EventMacrosScreen.class) {
-                minecraft.gui.setScreen(new EventMacrosScreen(this));
+            if (Mc.screen(minecraft).getClass() != EventMacrosScreen.class) {
+                Mc.setScreen(minecraft, new EventMacrosScreen(this));
             }
         }));
 
         serviceScreen = this.addDrawableChild(new Button(2 * this.width / 6 + 2, 0, this.width / 6 - 1, 20, font, 0, 0xFF000000, 0x7FFFFFFF, 0xFFFFFFFF, Component.translatable("jsmacros.services"), btn -> {
             assert minecraft != null;
-            if (minecraft.gui.screen().getClass() != ServiceScreen.class) {
-                minecraft.gui.setScreen(new ServiceScreen(this));
+            if (Mc.screen(minecraft).getClass() != ServiceScreen.class) {
+                Mc.setScreen(minecraft, new ServiceScreen(this));
             }
         }));
 
@@ -81,7 +83,7 @@ public class MacroScreen extends BaseScreen {
 
         runningBtn = this.addDrawableChild(new Button(0, this.height - 12, this.width / 12, 12, font, 0, 0xFF000000, 0x7FFFFFFF, 0xFFFFFFFF, Component.translatable("jsmacros.running"), (btn) -> {
             assert minecraft != null;
-            minecraft.gui.setScreen(new CancelScreen(this));
+            Mc.setScreen(minecraft, new CancelScreen(this));
         }));
 
         aboutBtn = this.addDrawableChild(new Button(this.width * 11 / 12, this.height - 12, this.width / 12, 12, font, 0, 0xFF000000, 0x7FFFFFFF, 0xFFFFFFFF, Component.translatable("jsmacros.about"), (btn) -> this.openOverlay(new AboutOverlay(this.width / 4, this.height / 4, this.width / 2, this.height / 2, font, this))));
@@ -94,7 +96,7 @@ public class MacroScreen extends BaseScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horiz, double vert) {
         if (overlay == null) {
-            var ev = new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+            var ev = new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             macroScroll.mouseDragged(ev, 0, -vert * 2);
         }
         return super.mouseScrolled(mouseX, mouseY, horiz, vert);
@@ -193,17 +195,17 @@ public class MacroScreen extends BaseScreen {
                 System.out.printf("Failed to run cmd '%s'", JsMacrosClient.clientCore.config.getOptions(ClientConfigV2.class).externalEditorCommand);
             }
             assert minecraft != null;
-            minecraft.gui.setScreen(new EditorScreen(this, file));
+            Mc.setScreen(minecraft, new EditorScreen(this, file));
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractScreen(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         topbar.render(drawContext, mouseX, mouseY, delta);
 
         for (GuiEventListener b : ImmutableList.copyOf(this.children())) {
             if (b instanceof Renderable) {
-                ((Renderable) b).extractRenderState(drawContext, mouseX, mouseY, delta);
+                RenderElement.extractVanilla((Renderable) b, drawContext, mouseX, mouseY, delta);
             }
         }
 
@@ -216,8 +218,8 @@ public class MacroScreen extends BaseScreen {
         drawContext.fill(this.width / 6 * 3 + 1, 0, this.width / 6 * 3 + 3, 20, 0xFFFFFFFF);
         drawContext.fill(0, 20, width, 22, 0xFFFFFFFF);
         drawContext.centeredText(this.font, JsMacrosClient.clientCore.profile.getCurrentProfileName(), this.width * 8 / 12, 5, 0xFF7F7F7F);
-        
-        super.extractRenderState(drawContext, mouseX, mouseY, delta);
+
+        super.extractScreen(drawContext, mouseX, mouseY, delta);
     }
 
     @Override

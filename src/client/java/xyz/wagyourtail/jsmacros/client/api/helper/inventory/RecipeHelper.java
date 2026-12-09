@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.util.ArrayList;
@@ -70,8 +71,8 @@ public class RecipeHelper extends BaseHelper<RecipeDisplayEntry> {
     public RecipeHelper craft(boolean craftAll) {
         Minecraft mc = Minecraft.getInstance();
         assert mc.player != null;
-        if ((mc.gui.screen() instanceof AbstractContainerScreen && ((AbstractContainerScreen<?>) mc.gui.screen()).getMenu().containerId == syncId) ||
-                (mc.gui.screen() == null && syncId == mc.player.inventoryMenu.containerId)) {
+        if ((Mc.screen(mc) instanceof AbstractContainerScreen && ((AbstractContainerScreen<?>) Mc.screen(mc)).getMenu().containerId == syncId) ||
+                (Mc.screen(mc) == null && syncId == mc.player.inventoryMenu.containerId)) {
             assert mc.gameMode != null;
             mc.gameMode.handlePlaceRecipe(syncId, base.id(), craftAll);
             return this;
@@ -127,7 +128,7 @@ public class RecipeHelper extends BaseHelper<RecipeDisplayEntry> {
     public boolean canCraft() {
         StackedItemContents recipeFinder = new StackedItemContents();
         mc.player.getInventory().fillStackedContents(recipeFinder);
-        if (mc.gui.screen() instanceof AbstractRecipeBookScreen<?> screen) {
+        if (Mc.screen(mc) instanceof AbstractRecipeBookScreen<?> screen) {
             screen.getMenu().fillCraftSlotsStackedContents(recipeFinder);
         }
         return base.canCraft(recipeFinder);
@@ -150,7 +151,7 @@ public class RecipeHelper extends BaseHelper<RecipeDisplayEntry> {
     public int getCraftableAmount() {
         StackedItemContents recipeFinder = new StackedItemContents();
         mc.player.getInventory().fillStackedContents(recipeFinder);
-        if (mc.gui.screen() instanceof AbstractRecipeBookScreen<?> screen) {
+        if (Mc.screen(mc) instanceof AbstractRecipeBookScreen<?> screen) {
             screen.getMenu().fillCraftSlotsStackedContents(recipeFinder);
         }
         return recipeFinder.raw.tryPickAll(base.craftingRequirements().get(), Integer.MAX_VALUE, null);

@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.wagyourtail.jsmacros.client.JsMacros;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.Draw3D;
 import xyz.wagyourtail.jsmacros.client.api.library.impl.FHud;
+import xyz.wagyourtail.jsmacros.client.util.ImmediateSubmitNodeCollector;
 
 @Mixin(LevelRenderer.class)
 public class MixinLevelRenderer {
@@ -67,9 +68,10 @@ public class MixinLevelRenderer {
                 float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(true);
 
                 PoseStack matrixStack = new PoseStack();
+                ImmediateSubmitNodeCollector collector = new ImmediateSubmitNodeCollector(capturedStorage, consumers);
 
                 for (Draw3D d : ImmutableSet.copyOf(FHud.renders)) {
-                    d.render(matrixStack, consumers, capturedStorage, tickDelta);
+                    d.render(matrixStack, collector, tickDelta);
                 }
 
                 consumers.endBatch();

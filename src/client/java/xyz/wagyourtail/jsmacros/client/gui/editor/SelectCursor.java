@@ -3,7 +3,7 @@ package xyz.wagyourtail.jsmacros.client.gui.editor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 
 import java.util.function.Consumer;
 
@@ -33,7 +33,7 @@ public class SelectCursor {
     }
 
     public synchronized void updateStartIndex(int startIndex, String current) {
-        this.startIndex = Mth.clamp(startIndex, 0, current.length());
+        this.startIndex = Clamp.clamp(startIndex, 0, current.length());
         String[] prev = current.substring(0, this.startIndex).split("\n", -1);
         startLine = prev.length - 1;
         startCol = mc.font.width(Component.literal(prev[startLine]).setStyle(defaultStyle)) - 1;
@@ -44,7 +44,7 @@ public class SelectCursor {
     }
 
     public synchronized void updateEndIndex(int endIndex, String current) {
-        this.endIndex = Mth.clamp(endIndex, 0, current.length());
+        this.endIndex = Clamp.clamp(endIndex, 0, current.length());
         String[] prev = current.substring(0, this.endIndex).split("\n", -1);
         endLine = prev.length - 1;
         endCol = mc.font.width(Component.literal(prev[endLine]).setStyle(defaultStyle));

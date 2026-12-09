@@ -4,7 +4,7 @@ import net.minecraft.client.HotbarManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -53,7 +53,7 @@ public class CreativeInventory extends Inventory<CreativeModeInventoryScreen> {
      */
     public CreativeInventory scrollTo(double position) {
         if (((MixinCreativeModeInventoryScreen) inventory).invokeCanScroll()) {
-            position = Mth.clamp(position, 0, 1);
+            position = Clamp.clamp(position, 0, 1);
             handler.scrollTo((float) position);
         }
         return this;

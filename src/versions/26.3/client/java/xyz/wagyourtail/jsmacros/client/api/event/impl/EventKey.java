@@ -11,6 +11,7 @@ import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
 import xyz.wagyourtail.jsmacros.client.access.IRecipeBookWidget;
 import xyz.wagyourtail.jsmacros.client.api.library.impl.FKeyBind;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.event.BaseEvent;
 import xyz.wagyourtail.jsmacros.core.event.Event;
 import xyz.wagyourtail.wagyourgui.BaseScreen;
@@ -73,15 +74,15 @@ public class EventKey extends BaseEvent {
             FKeyBind.KeyTracker.unpress(keycode);
         }
 
-        if (mc.gui.screen() != null) {
+        if (Mc.screen(mc) != null) {
             if (action != InputConstants.RELEASE || !wasNullOnDown.contains(keycode)) {
                 if (JsMacrosClient.clientCore.config.getOptions(ClientConfigV2.class).disableKeyWhenScreenOpen) {
                     return false;
                 }
-                if (mc.gui.screen() instanceof BaseScreen) {
+                if (Mc.screen(mc) instanceof BaseScreen) {
                     return false;
                 }
-                GuiEventListener focused = mc.gui.screen().getFocused();
+                GuiEventListener focused = Mc.screen(mc).getFocused();
                 if (focused instanceof EditBox) {
                     return false;
                 }

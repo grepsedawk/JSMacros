@@ -2,11 +2,12 @@ package xyz.wagyourtail.jsmacros.client.api.helper.screen;
 
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
+import xyz.wagyourtail.jsmacros.client.util.Clamp;
 import org.jetbrains.annotations.Nullable;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IScreen;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.components.Alignable;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 
 /**
  * @author Etheradon
@@ -231,7 +232,7 @@ public abstract class AbstractWidgetBuilder<B extends AbstractWidgetBuilder<B, T
      * @since 1.8.4
      */
     public B alpha(double alpha) {
-        this.alpha = (float) Mth.clamp(alpha, 0.0F, 1.0F);
+        this.alpha = (float) Clamp.clamp(alpha, 0.0F, 1.0F);
         return (B) this;
     }
 
@@ -244,7 +245,7 @@ public abstract class AbstractWidgetBuilder<B extends AbstractWidgetBuilder<B, T
         T widget = helper.getRaw();
         widget.setAlpha(alpha);
         widget.active = active;
-        widget.visible = visible;
+        Mc.setVisible(widget, visible);
         screen.reAddElement(helper);
         return helper;
     }

@@ -3,7 +3,6 @@ package xyz.wagyourtail.jsmacros.client.api.library.impl;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.nbt.NbtOps;
@@ -23,6 +22,7 @@ import xyz.wagyourtail.jsmacros.client.api.classes.inventory.CommandBuilder;
 import xyz.wagyourtail.jsmacros.client.api.classes.inventory.CommandManager;
 import xyz.wagyourtail.jsmacros.client.api.helper.CommandNodeHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.Core;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.jsmacros.core.library.BaseLibrary;
@@ -145,13 +145,13 @@ public class FChat extends BaseLibrary {
     private static void logInternal(String message) {
         if (message != null) {
             Component text = Component.literal(message);
-            ((IChatHud) mc.gui.hud.getChat()).jsmacros_addMessageBypass(text);
+            ((IChatHud) Mc.chat(mc)).jsmacros_addMessageBypass(text);
         }
     }
 
     private static void logInternal(TextHelper text) {
         Minecraft mc = Minecraft.getInstance();
-        ((IChatHud) mc.gui.hud.getChat()).jsmacros_addMessageBypass(text.getRaw());
+        ((IChatHud) Mc.chat(mc)).jsmacros_addMessageBypass(text.getRaw());
     }
 
     /**
@@ -255,7 +255,7 @@ public class FChat extends BaseLibrary {
             String finalMessage = message;
             final Semaphore semaphore = new Semaphore(await ? 0 : 1);
             mc.execute(() -> {
-                mc.gui.setScreen(new ChatScreen(finalMessage, true));
+                Mc.setScreen(mc, new ChatScreen(finalMessage, true));
                 semaphore.release();
             });
             semaphore.acquire();
@@ -286,16 +286,16 @@ public class FChat extends BaseLibrary {
             subtitlee = Component.literal(subtitle.toString());
         }
         if (title != null) {
-            mc.gui.hud.setTitle(titlee);
+            Mc.setTitle(mc, titlee);
         }
         if (subtitle != null) {
-            mc.gui.hud.setSubtitle(subtitlee);
+            Mc.setSubtitle(mc, subtitlee);
         }
         if (title == null && subtitle == null) {
-            mc.gui.hud.setTitle(null);
-            mc.gui.hud.setSubtitle(null);
+            Mc.setTitle(mc, null);
+            Mc.setSubtitle(mc, null);
         }
-        mc.gui.hud.setTimes(fadeIn, remain, fadeOut);
+        Mc.setTitleTimes(mc, fadeIn, remain, fadeOut);
     }
 
     /**
@@ -321,7 +321,7 @@ public class FChat extends BaseLibrary {
         } else if (text != null) {
             textt = Component.literal(text.toString());
         }
-        mc.gui.hud.setOverlayMessage(textt, tinted);
+        Mc.setOverlayMessage(mc, textt, tinted);
     }
 
     /**
@@ -332,13 +332,13 @@ public class FChat extends BaseLibrary {
      * @since 1.2.5
      */
     public void toast(Object title, Object desc) {
-        ToastManager t = mc.gui.toastManager();
+        ToastManager t = Mc.toastManager(mc);
         if (t != null) {
             Component titlee = (title instanceof TextHelper) ? ((TextHelper) title).getRaw() : title != null ? Component.literal(title.toString()) : null;
             Component descc = (desc instanceof TextHelper) ? ((TextHelper) desc).getRaw() : desc != null ? Component.literal(desc.toString()) : null;
             // There doesn't seem to be a difference in the appearance or the functionality except for the UNSECURE_SERVER_WARNING with a longer duration
             if (titlee != null) {
-                SystemToast.add(t, SystemToast.SystemToastId.PERIODIC_NOTIFICATION, titlee, descc);
+                Mc.addSystemToast(mc, t, titlee, descc);
             }
         }
     }
@@ -453,7 +453,7 @@ public class FChat extends BaseLibrary {
      * @since 1.7.0
      */
     public ChatHistoryManager getHistory() {
-        return new ChatHistoryManager(mc.gui.hud.getChat());
+        return new ChatHistoryManager(Mc.chat(mc));
     }
 
     /**

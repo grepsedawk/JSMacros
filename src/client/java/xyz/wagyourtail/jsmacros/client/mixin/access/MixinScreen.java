@@ -57,6 +57,7 @@ import xyz.wagyourtail.jsmacros.client.api.helper.screen.CyclingButtonWidgetHelp
 import xyz.wagyourtail.jsmacros.client.api.helper.screen.LockButtonWidgetHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.screen.SliderWidgetHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.screen.TextFieldWidgetHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
 import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.wagyourgui.elements.Slider;
 
@@ -880,7 +881,7 @@ public abstract class MixinScreen extends AbstractContainerEventHandler implemen
 
     @Override
     public IScreen reloadScreen() {
-        minecraft.execute(() -> minecraft.gui.setScreen((Screen) (Object) this));
+        minecraft.execute(() -> Mc.setScreen(minecraft, (Screen) (Object) this));
         return this;
     }
 

@@ -21,6 +21,8 @@ import xyz.wagyourtail.jsmacros.client.api.classes.render.components.Draw2DEleme
 import xyz.wagyourtail.jsmacros.client.api.classes.render.components.RenderElement;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.BlockPosHelper;
 import xyz.wagyourtail.jsmacros.client.api.helper.world.entity.EntityHelper;
+import xyz.wagyourtail.jsmacros.client.util.Mc;
+import xyz.wagyourtail.jsmacros.client.util.Render3DDispatch;
 
 import java.util.Iterator;
 import java.util.Objects;
@@ -320,7 +322,7 @@ public class Surface extends Draw2D implements RenderElement, RenderElement3D<Su
         matrices.translate(renderPos.x, renderPos.y, renderPos.z);
 
         if (rotateToPlayer) {
-            Vec3 cameraPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
+            Vec3 cameraPos = Mc.mainCamera(Minecraft.getInstance()).position();
             double pivotX = rotateCenter ? renderPos.x + (sizes.x / 2.0) : renderPos.x;
             double pivotY = rotateCenter ? renderPos.y - (sizes.y / 2.0) : renderPos.y;
             double pivotZ = renderPos.z;
@@ -419,12 +421,12 @@ public class Surface extends Draw2D implements RenderElement, RenderElement3D<Su
         // z-fighting.  Divide by scale to keep the world-space z-separation equal to
         // zIndexScale * zIndex regardless of the surface's pixel-to-block scale factor.
         matrices.translate(0, 0, (zIndexScale / scale) * element.getZIndex());
-        element.render3D(matrices, light, seeThrough, collector, delta);
+        Render3DDispatch.render(element, matrices, light, seeThrough, collector, delta);
         matrices.popPose();
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    public void jsmacros_render2D(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
         // This does nothing I guess?
     }
 
