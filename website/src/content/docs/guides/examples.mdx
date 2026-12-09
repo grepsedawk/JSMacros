@@ -1,0 +1,124 @@
+---
+title: Examples
+description: Short, practical scripts you can copy, each with the one thing you need to do to bind it.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Seven small recipes, all JavaScript. Every call in them was checked against the source, but none were run in a live game for this page, so test them before you rely on them. Save each one as a file in `config/jsMacros/Macros/` and bind it in the [hub](/JSMacros/start/hub/). If you haven't written a script yet, start with [your first script](/JSMacros/start/first-script/).
+
+## Reply to chat
+
+Bind to the `RecvMessage` event on the Events tab.
+
+```js
+const message = event.text.getStringStripFormatting();
+if (message.includes("!ping")) {
+    Chat.say("pong");
+}
+```
+
+`getStringStripFormatting()` drops the color codes so you match on plain text. The reply doesn't contain the trigger word, which matters: a reply that matches your own check would answer itself forever. Mind your server's rules about automated chat.
+
+## Coordinates overlay
+
+Register as a service (see [services](/JSMacros/guides/services/)). It draws your block position in the top left corner.
+
+```js
+JsMacros.assertEvent(event, "Service");
+
+const overlay = Hud.createDraw2D();
+let label = null;
+
+overlay.setOnInit(JavaWrapper.methodToJava(() => {
+    label = overlay.addText("", 2, 2, 0xFFFFFF, true);
+}));
+overlay.register();
+
+JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
+    const player = Player.getPlayer();
+    if (player && label) {
+        label.setText(Math.floor(player.getX()) + " " + Math.floor(player.getY()) + " " + Math.floor(player.getZ()));
+    }
+}));
+
+event.unregisterOnStop(false, overlay);
+```
+
+`Player.getPlayer()` returns `null` when you aren't in a world, so the tick handler checks for it. Stopping the service removes the overlay and the tick listener.
+
+## Toggle a loop with a key
+
+Bind to a key on the Keys tab, as key press. The first press starts holding forward, the next press stops it.
+
+```js
+const name = "AutoWalk";
+
+if (GlobalVars.toggleBoolean(name)) {
+    Chat.actionbar("auto walk on");
+    KeyBind.pressKey("key.keyboard.w");
+    while (GlobalVars.getBoolean(name)) {
+        Client.waitTick();
+    }
+    KeyBind.releaseKey("key.keyboard.w");
+    Chat.actionbar("auto walk off");
+}
+```
+
+Each key press starts a new run of the script. The new run flips the shared flag in [`GlobalVars`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/). If it turned the flag on, it holds the key and waits tick by tick. If it turned it off, it skips the block and ends, and the first run notices the flag change, releases the key and ends too. Swap the body of the loop for whatever you want repeated, and use `Client.waitTick(20)` for once a second. If you stop the script from the hub while the key is held, release the key yourself.
+
+## Warn on low health
+
+Bind to the `HealthChange` event.
+
+```js
+if (event.change < 0 && event.health <= 6) {
+    Chat.actionbar("Low health: " + event.health);
+    Chat.toast("Low health", event.health + " left");
+}
+```
+
+Health is in half hearts, so 6 is three hearts. `change` is negative when you took damage, which keeps the warning from firing while you heal.
+
+## List a container's contents
+
+Bind to the `ContainerUpdate` event, which fires when the server sends a container's full contents.
+
+```js
+const items = event.inventory.getItems("container");
+if (items.size() > 0) {
+    Chat.log(event.inventory.getContainerTitle() + ": " + items.size() + " stacks");
+    for (let i = 0; i < items.size(); i++) {
+        const item = items.get(i);
+        Chat.log(item.getCount() + "x " + item.getItemId());
+    }
+}
+```
+
+`getItems("container")` only returns the chest-side slots, so your own inventory isn't listed, and it comes back empty for the plain inventory screen. [`OpenContainer`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventOpenContainer/) carries the same `inventory` field if you only need to know that a container opened.
+
+## Expand a shortcut in your chat
+
+Bind to the `SendMessage` event and turn on **joined**, since the game has to wait for the script to see the changed text.
+
+```js
+if (event.message.includes(":shrug:")) {
+    event.message = event.message.replace(":shrug:", "¯\\_(ツ)_/¯");
+}
+```
+
+The game reads `event.message` right after firing the event, so a script that isn't joined changes it too late. Call `event.cancel()` instead of editing to stop a message from being sent.
+
+## Count pickups
+
+Bind to the `ItemPickup` event. This uses `GlobalVars` to keep a running count across runs of the script.
+
+```js
+if (GlobalVars.getInt("pickups") === null) {
+    GlobalVars.putInt("pickups", 0);
+}
+const count = GlobalVars.incrementAndGetInt("pickups");
+Chat.actionbar(count + " pickups, last: " + event.item.getItemId());
+```
+
+The count resets when the game closes. Other scripts can read it with `GlobalVars.getInt("pickups")`.

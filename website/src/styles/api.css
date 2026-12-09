@@ -1,0 +1,209 @@
+.api-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	font-size: var(--sl-text-sm);
+}
+
+.api-meta code {
+	color: var(--sl-color-gray-3);
+	background: none;
+	padding: 0;
+	word-break: break-all;
+}
+
+.api-kind,
+.api-version {
+	border-radius: 999px;
+	padding: 0.1rem 0.6rem;
+	font-weight: 600;
+	font-size: var(--sl-text-xs);
+	letter-spacing: 0.02em;
+}
+
+.api-kind {
+	background: var(--sl-color-gray-6);
+	color: var(--sl-color-gray-2);
+}
+
+.api-kind-library {
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-accent-high);
+}
+
+.api-kind-event {
+	background: var(--jsm-blue-low);
+	color: var(--jsm-blue);
+}
+
+.api-version {
+	border: 1px solid var(--sl-color-gray-5);
+	color: var(--sl-color-gray-3);
+}
+
+.api-hint {
+	border-inline-start: 3px solid var(--sl-color-accent);
+	padding-inline-start: 0.75rem;
+	color: var(--sl-color-gray-2);
+}
+
+.api-doc .classExtends,
+.api-doc .classImplements {
+	font-size: var(--sl-text-sm);
+	font-weight: 500;
+	color: var(--sl-color-gray-3);
+	margin-top: 0.5rem;
+}
+
+.api-doc .typeParameter,
+.api-doc .methodParams,
+.api-doc .constructorParams {
+	display: inline;
+}
+
+.api-doc .methodParams,
+.api-doc .constructorParams {
+	color: var(--sl-color-gray-2);
+	font-weight: 400;
+}
+
+.api-doc .type {
+	display: inline;
+	font-family: var(--__sl-font-mono);
+	font-size: 0.9em;
+	margin: 0;
+}
+
+.api-doc .primitiveType {
+	color: var(--jsm-blue);
+}
+
+.api-doc h3 {
+	margin-top: 2.5rem;
+	padding-bottom: 0.35rem;
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.api-doc .classItem {
+	margin-top: 1rem;
+	padding: 0.9rem 1.1rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.6rem;
+	background: var(--sl-color-bg-nav);
+	scroll-margin-top: calc(var(--sl-nav-height) + 1.5rem);
+}
+
+.api-doc .classItem:target {
+	border-color: var(--sl-color-accent);
+	box-shadow: 0 0 0 1px var(--sl-color-accent);
+}
+
+.api-doc .classItemTitle {
+	margin: 0;
+	font-family: var(--__sl-font-mono);
+	font-size: var(--sl-text-base);
+	color: var(--sl-color-white);
+	word-break: break-word;
+}
+
+.api-doc .classItem > * + * {
+	margin-top: 0.5rem;
+}
+
+.api-doc .flags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
+.api-doc .flag {
+	font-size: var(--sl-text-xs);
+	border-radius: 0.3rem;
+	padding: 0 0.4rem;
+	background: var(--sl-color-gray-6);
+	color: var(--sl-color-gray-2);
+}
+
+.api-doc .since:not(:empty)::before {
+	content: 'Since ';
+}
+
+.api-doc .since {
+	font-size: var(--sl-text-xs);
+	color: var(--sl-color-gray-2);
+}
+
+.api-doc .paramTable {
+	display: block;
+	overflow-x: auto;
+	width: 100%;
+	font-size: var(--sl-text-sm);
+}
+
+.api-doc .paramTable p {
+	margin: 0;
+}
+
+.api-doc .classItemTypeTitle,
+.api-doc .methodReturnTitle {
+	font-size: var(--sl-text-sm);
+	font-weight: 600;
+	margin: 0;
+	color: var(--sl-color-gray-2);
+}
+
+.api-doc .classItemTypeDesc:empty {
+	display: none;
+}
+
+.api-event-list {
+	list-style: none;
+	padding: 0;
+	display: grid;
+	gap: 0.25rem;
+}
+
+.api-event-list li {
+	display: flex;
+	gap: 0.75rem;
+	align-items: baseline;
+	margin: 0;
+}
+
+.api-event-list a {
+	min-width: 11rem;
+	font-weight: 600;
+}
+
+.api-event-list span {
+	color: var(--sl-color-gray-3);
+	font-size: var(--sl-text-sm);
+}
+
+.api-package {
+	border-bottom: 1px solid var(--sl-color-hairline);
+	padding: 0.4rem 0;
+}
+
+.api-package summary {
+	cursor: pointer;
+}
+
+.api-package summary span {
+	color: var(--sl-color-gray-3);
+	font-size: var(--sl-text-xs);
+}
+
+.api-package ul {
+	columns: 14rem;
+	margin-top: 0.5rem;
+}
+
+.api-doc a.type {
+	text-decoration: none;
+}
+
+.api-doc a.type:hover {
+	text-decoration: underline;
+}

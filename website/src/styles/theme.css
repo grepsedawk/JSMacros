@@ -1,0 +1,50 @@
+:root {
+	--sl-color-accent-low: #3a1519;
+	--sl-color-accent: #e0565f;
+	--sl-color-accent-high: #ffc9cc;
+	--jsm-blue: #6fa4f2;
+	--jsm-blue-low: #142744;
+	--sl-font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ffe1e3;
+	--sl-color-accent: #c0363f;
+	--sl-color-accent-high: #5c1117;
+	--jsm-blue: #1f5bb8;
+	--jsm-blue-low: #e3eeff;
+}
+
+.site-title img {
+	height: 2rem;
+	width: auto;
+	border-radius: 0.35rem;
+}
+
+[data-has-hero] .page {
+	background:
+		radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--jsm-blue) 22%, transparent), transparent 70%),
+		radial-gradient(50rem 28rem at 0% 0%, color-mix(in srgb, var(--sl-color-accent) 18%, transparent), transparent 70%);
+}
+
+.hero h1 {
+	background: linear-gradient(100deg, var(--sl-color-accent) 0%, var(--sl-color-accent) 35%, var(--jsm-blue) 75%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+
+.hero img {
+	filter: drop-shadow(0 1.5rem 3rem color-mix(in srgb, var(--jsm-blue) 35%, transparent));
+	border-radius: 1.5rem;
+	image-rendering: auto;
+}
+
+.card {
+	border-radius: 0.75rem;
+	transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.card:hover {
+	border-color: var(--sl-color-accent);
+}

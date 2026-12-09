@@ -1,28 +1,19 @@
-## Setting up project
+## Setting up the project
 
-### 1.12 and up
+Open the repo in IntelliJ IDEA and let Gradle import it. Launching Gradle needs JDK 21, and the build utilizes a JDK 25 toolchain that Gradle provisions if it can't find one.
 
-should just work in intellij idea.
-builds with `./gradlew build`, outputs are in `./dist` folder
+```sh
+./gradlew build            # compile and assemble the jars
+./gradlew fabricRunClient  # launch a dev client with the mod loaded
+```
 
-### 1.8.9
+The [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page has the rest, including how to run the docs site in `website/`.
 
-additional step of
-`./gradlew setupdevworkspace`
-and an extra refresh afterward.
+## PR guidelines
 
-### notes
-
-forge sometimes doesn't like working in dev...
-
-## PR Guidelines
-
-This is mainly for my sanity and so that your PRs can be merged faster.
-
-* try not to mess with the style too much, it can make backporting more difficult
-    * if you *only* change the style in a file, DONT.
-* target the current main branch
-* split PRs up into managable sections by feature
-    * I don't want to see PR like [#71](https://github.com/JsMacros/JsMacros/pull/71) where there's a ton of different
-      stuff in it.
-    * PRs should be for a **SINGLE** feature, or related group of features (ie. a new library)
+* Try not to mess with the style too much, it makes merging upstream changes harder.
+    * If you *only* change the style in a file, don't.
+* Target the `main` branch.
+* Split PRs up by feature.
+    * A PR should cover a **single** feature, or a related group of features (like a new library).
+* If you change behavior that the docs describe, update the page under `website/src/content/docs/` in the same PR.

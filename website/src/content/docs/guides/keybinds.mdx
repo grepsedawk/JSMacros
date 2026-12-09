@@ -1,0 +1,112 @@
+---
+title: Keybinds and input
+description: Run scripts from keys and mouse buttons, press keys from a script, and read key events.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Input goes in two directions. A key or mouse button can start a script, and a script can press keys for you. Both use the same key names, so those come first.
+
+## Key names
+
+Keys are named the way Minecraft names them in its own options file: `key.keyboard.j`, `key.keyboard.left.shift`, `key.keyboard.space`, `key.mouse.left`, `key.mouse.right`. The same names show up in `event.key` and `KeyBind.getPressedKeys()`.
+
+Vanilla controls have their own names, separate from the keys they are bound to: `key.forward`, `key.jump`, `key.attack`, `key.use` and so on. `KeyBind.getKeyBindings()` returns every one of them mapped to the key it currently uses, which is the quickest way to find the exact string.
+
+## Starting a script from a key
+
+Open the hub (`K` by default), go to the **Keys** tab and add a row, then click the trigger button and press the key or mouse button you want. Modifiers (Shift, Ctrl, Alt) held at that moment become part of the binding. See [the hub](/JSMacros/start/hub/) for the rest of the row.
+
+Each key row has a trigger type, which you cycle by clicking the small button next to the joined toggle:
+
+- `KEY_RISING` runs the script when the key goes down. This is the default.
+- `KEY_FALLING` runs it when the key is released.
+- `KEY_BOTH` runs it on both.
+
+A script started this way receives an [EventKey](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventKey/) as `event`, with 3 fields:
+
+| Field | Value |
+|---|---|
+| `event.key` | the key name, like `key.keyboard.j` |
+| `event.action` | `1` for press, `0` for release |
+| `event.mods` | held modifiers joined with `+`, like `key.keyboard.left.shift+key.keyboard.left.control` (empty string if none). Only shift, ctrl and alt are reported, always as the `left` names |
+
+With `KEY_BOTH` you tell the two apart with `event.action`:
+
+```js
+if (event.action === 1) {
+    Chat.log("down: " + event.key);
+} else {
+    Chat.log("up: " + event.key);
+}
+```
+
+Key repeat (holding a key down) is ignored, so you get 1 press and 1 release per physical press.
+
+### Listening to every key
+
+If you want all keys instead of one binding, listen for the `Key` event from a script that stays running (a [service](/JSMacros/guides/services/) is the usual place). See the [events guide](/JSMacros/guides/events/) for how listeners work.
+
+```js
+JsMacros.on("Key", JavaWrapper.methodToJava((e) => {
+    if (e.action === 1 && e.key === "key.keyboard.j") {
+        Chat.log("j was pressed");
+    }
+}));
+```
+
+`Key` is cancellable, so `e.cancel()` stops Minecraft from seeing the key. The game checks for the cancel right after it triggers the event, so the listener has to be joined (see [threads and ticks](/JSMacros/guides/threads-and-ticks/)) or the cancel can land too late.
+
+### Screens and key events
+
+Key events are not sent while a screen is open (inventory, chat, pause menu and so on) when the setting `disableKeyWhenScreenOpen` is on, and it is on by default. Turn it off under Settings, General ("Disable KEY event when any screen is open") if you want key triggers to work from the inventory. Even with it off, events are still skipped while you are typing in a text box or searching the recipe book, and while one of the mod's own screens is open. The [configuration reference](/JSMacros/reference/configuration/) lists it with the other options.
+
+Releases are a special case: if a key went down while no screen was open, its release is still delivered after a screen opens, so a `KEY_FALLING` script is not left hanging.
+
+## Pressing keys from a script
+
+The [KeyBind library](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FKeyBind/) has 2 ways in.
+
+`KeyBind.keyBind(name, state)` takes the name of a vanilla control, like `key.forward`. This is the one to use for most things, since it keeps working if the player rebinds their controls. `KeyBind.key(name, state)` takes an actual key name, like `key.keyboard.w`, and presses whatever control is bound to it.
+
+There are also `pressKeyBind`, `releaseKeyBind`, `pressKey` and `releaseKey`, which are the same calls with the state filled in.
+
+Holding forward for 2 seconds, like so:
+
+```js
+KeyBind.keyBind("key.forward", true);
+Client.waitTick(40);
+KeyBind.keyBind("key.forward", false);
+```
+
+The first line presses the control and the third releases it. In between, the key stays held until you release it, so always pair a press with a release. Passing `true` also registers a click, which is what makes single-press controls like attack and use fire.
+
+`KeyBind.getPressedKeys()` returns the set of key names currently down, whether they were pressed on the keyboard or by a script:
+
+```js
+if (KeyBind.getPressedKeys().contains("key.keyboard.left.shift")) {
+    Chat.log("shift is held");
+}
+```
+
+To change a binding (this edits the player's actual controls, so use it carefully), `KeyBind.setKeyBind("key.jump", "key.keyboard.j")`. Pass `null` as the key to unbind.
+
+### Scripted presses and open screens
+
+`KeyBind` presses are not blocked by open screens. If your script calls `KeyBind.keyBind("key.attack", true)` while the inventory is open, the call goes through. This is deliberate: an earlier upstream change that blocked keybinds inside inventories was reverted in this fork. It is separate from the `disableKeyWhenScreenOpen` setting above, which only affects whether key *events* reach your scripts.
+
+<Aside>
+Whether a given press does anything while a screen is open is up to Minecraft. Most gameplay controls only act in the world, not in a menu.
+</Aside>
+
+## Player input and movement
+
+If you want to move the player rather than press keys, `Player` can queue [PlayerInput](/JSMacros/api/xyz/wagyourtail/jsmacros/api/PlayerInput/) objects (forward and sideways movement, yaw, pitch, jumping, sneaking, sprinting) that are applied one per tick through [MovementQueue](/JSMacros/api/xyz/wagyourtail/jsmacros/client/movement/MovementQueue/). The relevant calls on [Player](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FPlayer/) are `createPlayerInput(...)`, `getCurrentPlayerInput()`, `addInput(input)`, `addInputs(inputs)`, `clearInputs()` and `predictInput(input)`. For example, walking forward and jumping for 10 ticks:
+
+```js
+for (let i = 0; i < 10; i++) {
+    Player.addInput(Player.createPlayerInput(1, 0, Player.getPlayer().getYaw(), 0, true, false, false));
+}
+```
+
+The arguments to `createPlayerInput` are forward, sideways, yaw, pitch, jumping, sneaking, sprinting. This snippet has not been run in game, so check the behavior you need before relying on it.

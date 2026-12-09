@@ -1,0 +1,202 @@
+---
+title: Events
+description: Run scripts when something happens in the game, from the hub or from code, and decide whether they run alongside the game or hold it up.
+---
+
+The game fires an event for most things that happen to you: a chat message arrives, your health changes, a chunk loads, a tick passes. There are 52 built-in events you can listen to, listed below. You can react to one in two ways.
+
+## Event-bound macros
+
+Open the hub, go to the Events tab and press `+` to add a row. Click the trigger button to pick an event, pick a script file, and press Enabled. From then on the script runs every time that event fires. The [hub page](/JSMacros/start/hub/) covers the rows in detail.
+
+Inside the script a global called `event` holds the event object, so its fields are right there. A script bound to `RecvMessage` can read the message like so:
+
+```js
+Chat.log("got: " + event.text.getStringStripFormatting());
+```
+
+The `event` object for each type is documented on its API page. The fields in the table below are the public ones.
+
+## Listening from code
+
+A script can also register listeners itself with [`JsMacros.on`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/). The callback has to be wrapped with `JavaWrapper.methodToJava`, which turns a JavaScript function into something the game can call. It receives the event and an [`EventContainer`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/language/EventContainer/).
+
+```js
+const listener = JsMacros.on("RecvMessage", JavaWrapper.methodToJava((e, ctx) => {
+    Chat.log("got: " + e.text.getStringStripFormatting());
+}));
+```
+
+`on` returns a listener. Remove it later with `JsMacros.off(listener)`. The other pieces of the same API:
+
+- `JsMacros.once(event, callback)` registers a listener that is removed after it fires once.
+- `JsMacros.waitForEvent(event)` blocks your script until the event fires, then returns the event and its context as `{ event, context }`. Optional extra arguments are a `join` boolean, a filter function and a `runBeforeWaiting` function (see below).
+- `JsMacros.listeners(event)` lists the script-added listeners for an event.
+- `JsMacros.disableScriptListeners()` and `JsMacros.disableAllListeners()` remove listeners, with an optional event name. The second one also removes the mod's own listeners, so be careful with it.
+
+Passing an unknown event name throws. Names are case sensitive, like `RecvMessage`. A listener whose callback throws is removed and the error is logged.
+
+### Waiting for one event
+
+`waitForEvent` is the easy way to write "do this, then wait for the reply". The filter is wrapped the same way as a callback and returns true for the event you want. Registering the listener happens before `runBeforeWaiting` runs, so you won't miss a reply that arrives quickly:
+
+```js
+const result = JsMacros.waitForEvent(
+    "RecvMessage",
+    JavaWrapper.methodToJava(e => e.text.getStringStripFormatting().includes("players online")),
+    JavaWrapper.methodToJava(() => Chat.say("/list"))
+);
+Chat.log("reply: " + result.event.text.getStringStripFormatting());
+```
+
+The command and the reply text depend on your server, swap in your own.
+
+### Filters
+
+Some events fire many times a second, and running a script for each one is wasteful. `JsMacros.createEventFilterer(event)` gives you a filter object you pass as the second argument to `on`. Only events that pass reach your callback. Three events have one built in: `BlockUpdate`, `RecvPacket` and `SendPacket`. This one only wakes up for diamond ore changes:
+
+```js
+const filter = JsMacros.createEventFilterer("BlockUpdate").setBlockId("minecraft:diamond_ore");
+JsMacros.on("BlockUpdate", filter, JavaWrapper.methodToJava(e => {
+    Chat.log("ore at " + e.block.getBlockPos());
+}));
+```
+
+[`FiltererBlockUpdate`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/filterer/FiltererBlockUpdate/) can also match a position, an area, block state properties and the update type. [`FiltererRecvPacket`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/filterer/FiltererRecvPacket/) and [`FiltererSendPacket`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/filterer/FiltererSendPacket/) match on the packet `type`. Asking for a filter for any other event throws.
+
+Two generic filters work with any event: `JsMacros.createModulusEventFilterer(n)` lets every nth event through, and `JsMacros.invertEventFilterer(filter)` flips another filter. `JsMacros.createComposedEventFilterer(filter)` combines filters. Event-bound macros have no filter setting, so filters apply to `JsMacros.on` only.
+
+## Joined or not
+
+By default a listener runs on its own thread and the game carries on without it. For most events the code that fires the event runs on the main game thread, so a slow listener that the game waited for would freeze everything.
+
+A **joined** listener flips that. The code that fires the event waits until your callback finishes (or releases the lock itself) before it moves on. That is the only way to change what happens next: edit `event.message` on `SendMessage` so the new text is sent, or call `event.cancel()` to stop the chat message, key press or sound altogether. A non-joined listener runs too late for either to matter.
+
+Of the built-in events, only the cancellable ones can be joined (marked in the table below), and the rest ignore the joined setting. Custom events carry their own `joinable` flag. In the hub the joined button is greyed out for events that cannot be joined, and in code `JsMacros.on(event, true, callback)` is the same as the button:
+
+```js
+JsMacros.on("SendMessage", true, JavaWrapper.methodToJava(e => {
+    if (e.message.includes(":shrug:")) {
+        e.message = e.message.replace(":shrug:", "¯\\_(ツ)_/¯");
+    }
+}));
+```
+
+`event.cancel()` throws if the event isn't cancellable, and `event.isCanceled()` tells you whether someone already did.
+
+Joined listeners have limits worth knowing:
+
+- The game thread waits for you, so keep the callback short. If it runs longer than the max joined lock time (500 ms by default, in Settings under General), the script is stopped and an error is logged. A hub row that did this also gets disabled.
+- While joined to the game thread, `Client.waitTick` and similar waits throw an error instead of waiting, since waiting for a tick on the thread that produces ticks can't finish. See [threads and ticks](/JSMacros/guides/threads-and-ticks/).
+- The second argument of a `JsMacros.on` callback is the `EventContainer`. Calling `ctx.releaseLock()` on it lets the game carry on early, and the rest of your callback can then wait and sleep like any other script. Cancelling or editing the event has to happen before you release.
+
+## Custom events
+
+You can make up your own events and fire them from one script for another to hear. Create the event object, register it so the hub lists it, and trigger it with some data:
+
+```js
+const custom = JsMacros.createCustomEvent("MyEvent");
+custom.registerEvent();
+custom.putString("who", "me");
+custom.trigger();
+```
+
+Other scripts listen with `JsMacros.on("MyEvent", ...)` and read the values back with `getString("who")` on the event.
+
+## Listening to everything
+
+There is a special name, `ANYTHING`, that receives every event except the ones listed in the config option `anythingIgnored`. By default that list holds `Sound`, `Tick`, `RecvPacket` and `SendPacket`. It is handy for debugging, and noisy for anything else.
+
+## All events
+
+Flags: cancellable events can be joined, cancelled and often edited. Filterer means `createEventFilterer` accepts the event. The descriptions come from reading the event classes, the API pages have the full field lists.
+
+### Input, chat and game
+
+| Event | Flags | What it is |
+| --- | --- | --- |
+| [`Key`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventKey/) | cancellable | A key or mouse button changed state. Fields: `action`, `key`, `mods`. |
+| [`MouseScroll`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventMouseScroll/) | cancellable | The mouse wheel scrolled. Fields: `deltaX`, `deltaY`. |
+| [`SendMessage`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventSendMessage/) | cancellable | You are about to send a chat message or command. `message` is editable. |
+| [`RecvMessage`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventRecvMessage/) | cancellable | A chat message arrived. Fields: `text`, `signature`, `messageType`. |
+| [`Title`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventTitle/) | cancellable | A title, subtitle or action bar message arrived. `type` is TITLE, SUBTITLE or ACTIONBAR. |
+| [`RecvPacket`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventRecvPacket/) | cancellable, filterer | A packet arrived from the server. Fields: `packet`, `type`. |
+| [`SendPacket`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventSendPacket/) | cancellable, filterer | A packet is about to be sent to the server. Fields: `packet`, `type`. |
+| [`LaunchGame`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventLaunchGame/) |  | The game launched. Field: `playerName`. |
+| [`QuitGame`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventQuitGame/) |  | The game is shutting down (fired from a JVM shutdown hook). |
+| [`ResourcePackLoaded`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/EventResourcePackLoaded/) |  | Resources finished reloading. Fields: `isGameStart`, `loadedPacks`. |
+
+### Player
+
+| Event | Flags | What it is |
+| --- | --- | --- |
+| [`AirChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventAirChange/) |  | Your air supply changed. Field: `air`. |
+| [`ArmorChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventArmorChange/) |  | An armor slot changed. Fields: `slot`, `item`, `oldItem`. |
+| [`AttackBlock`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventAttackBlock/) |  | You started attacking a block. Fields: `block`, `side`. |
+| [`AttackEntity`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventAttackEntity/) |  | You attacked an entity. Field: `entity`. |
+| [`Damage`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventDamage/) |  | You took damage. Fields: `attacker`, `source`, `health`, `change`. |
+| [`Death`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventDeath/) |  | You died. Fields: `deathPos`, `inventory`. |
+| [`EXPChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventEXPChange/) |  | Your experience changed. Fields: `progress`, `total`, `level` and the `prev` versions. |
+| [`FallFlying`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventFallFlying/) |  | You started or stopped elytra flight. Field: `state`. |
+| [`Heal`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventHeal/) |  | You regained health. Fields: `source`, `health`, `change`. |
+| [`HealthChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventHealthChange/) |  | Your health changed in either direction. Fields: `health`, `change`. |
+| [`HeldItemChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventHeldItemChange/) |  | The item in your hand changed. Fields: `offHand`, `item`, `oldItem`. |
+| [`HungerChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventHungerChange/) |  | Your food level changed. Field: `foodLevel`. |
+| [`InteractBlock`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventInteractBlock/) |  | You used a block. Fields: `offhand`, `result`, `block`, `side`. |
+| [`InteractEntity`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventInteractEntity/) |  | You used an entity. Fields: `offhand`, `result`, `entity`. |
+| [`OpenScreen`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventOpenScreen/) |  | A screen opened. Fields: `screen`, `screenName`. |
+| [`Riding`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventRiding/) |  | You mounted or dismounted. Fields: `state`, `entity`. |
+| [`SignEdit`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventSignEdit/) | cancellable | A sign edit screen opened. Edit `signText` and `closeScreen`. |
+| [`StatusEffectUpdate`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/player/EventStatusEffectUpdate/) |  | A status effect was added, changed or removed. Fields: `oldEffect`, `newEffect`, `added`, `removed`. |
+
+### World
+
+| Event | Flags | What it is |
+| --- | --- | --- |
+| [`BlockUpdate`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventBlockUpdate/) | filterer | A block or block entity near you changed. Fields: `block`, `updateType`. |
+| [`Bossbar`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventBossbar/) |  | A boss bar was added, removed or updated. Fields: `bossBar`, `uuid`, `type`. |
+| [`ChunkLoad`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventChunkLoad/) |  | A chunk loaded. Fields: `x`, `z`, `isFull`. |
+| [`ChunkUnload`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventChunkUnload/) |  | A chunk unloaded. Fields: `x`, `z`. |
+| [`DimensionChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventDimensionChange/) |  | You changed dimension. Field: `dimension`. |
+| [`Disconnect`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventDisconnect/) |  | You left a server or world. Field: `message`. |
+| [`EntityDamaged`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventEntityDamaged/) |  | An entity took damage. Fields: `entity`, `health`, `damage`. |
+| [`EntityHealed`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventEntityHealed/) |  | An entity regained health. Fields: `entity`, `health`, `damage`. |
+| [`EntityLoad`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventEntityLoad/) |  | An entity came into the client's world. Field: `entity`. |
+| [`EntityUnload`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventEntityUnload/) |  | An entity left the client's world. Fields: `entity`, `reason`. |
+| [`JoinServer`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventJoinServer/) |  | You joined a server or world. Fields: `player`, `address`. |
+| [`NameChange`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventNameChange/) | cancellable | An entity's custom name changed. Fields: `entity`, `oldName`, `newName`. |
+| [`PlayerJoin`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventPlayerJoin/) |  | A player appeared in the player list. Fields: `UUID`, `player`. |
+| [`PlayerLeave`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventPlayerLeave/) |  | A player left the player list. Fields: `UUID`, `player`. |
+| [`Sound`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventSound/) | cancellable | A sound is about to play. Fields: `sound`, `volume`, `pitch`. |
+| [`Tick`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/world/EventTick/) |  | Fires every client tick. |
+
+### Inventory
+
+| Event | Flags | What it is |
+| --- | --- | --- |
+| [`ClickSlot`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventClickSlot/) | cancellable | You clicked a slot. Fields: `mode`, `button`, `slot`. |
+| [`ContainerUpdate`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventContainerUpdate/) |  | The full contents of a container arrived. Fields: `inventory`, `screen`. |
+| [`DropSlot`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventDropSlot/) | cancellable | You dropped an item from a slot. Fields: `slot`, `all`. |
+| [`ItemDamage`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventItemDamage/) |  | A held or worn item's damage changed. Fields: `item`, `damage`. |
+| [`ItemPickup`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventItemPickup/) |  | You picked up an item. Field: `item`. |
+| [`OpenContainer`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventOpenContainer/) | cancellable | A container screen opened. Fields: `inventory`, `screen`. |
+| [`SlotUpdate`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventSlotUpdate/) |  | One slot changed. Fields: `type`, `slot`, `oldStack`, `newStack`. |
+
+### Scripting
+
+| Event | Flags | What it is |
+| --- | --- | --- |
+| [`ProfileLoad`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventProfileLoad/) |  | A profile was loaded. Field: `profileName`. |
+
+### Callback event objects
+
+These objects are passed to scripts or callbacks directly. Their names are not registered events, so you cannot listen to them with `JsMacros.on` or bind a hub macro to them. Custom events are registered under the name you choose, as shown above.
+
+| Object | Flags | What it is |
+| --- | --- | --- |
+| [`Service`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/) |  | The event a service script starts with (see the services guide). |
+| [`WrappedScript`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventWrappedScript/) |  | A script was called through a wrapped script. Fields: `arg1`, `arg2`, `result`. |
+| [`Custom`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventCustom/) |  | The event object behind custom events you create with `JsMacros.createCustomEvent`. |
+| [`CodeRender`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/gui/editor/highlighting/scriptimpl/CodeCompileEvent/) |  | Used by script-based syntax highlighting in the built-in editor. |
+| [`CommandContext`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/helper/CommandContextHelper/) |  | Passed to callbacks of commands built with `CommandBuilder`. |
+

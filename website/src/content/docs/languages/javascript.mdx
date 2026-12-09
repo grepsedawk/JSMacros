@@ -1,0 +1,90 @@
+---
+title: JavaScript
+description: What the bundled GraalJS engine supports, how to reach Java classes, and how to hand callbacks to the mod.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+JavaScript is the default language. Any `.js` file in `config/jsMacros/Macros/` runs on GraalJS, which is bundled inside the mod jar, so there is nothing extra to install.
+
+## What you get
+
+The GraalJS version comes from `extension/graal/gradle/graal.versions.toml`, which pins `24.0.1`. Its default language level is ECMAScript 2023, so modern syntax such as `async` functions, optional chaining and `Array.prototype.at` is available (this is GraalJS's documented default for that release, which I have not run in-game). Run `Chat.log(Graal.versionECMAScript)` if you want to see what your install reports.
+
+It is JavaScript embedded in a Java program, not Node. There is no `fs`, `path`, `process` or `Buffer`, and no npm. A few things do work:
+
+- `console.log` and `print` exist. They write to the game's log output, not to chat, so use `Chat.log` for anything you want to see in game.
+- CommonJS `require("./helper.js")` is switched on and resolves relative to the folder the script lives in. It loads plain JS files you wrote or copied in, not Node's built-in modules.
+- Java classes are reachable directly (next section), so file access goes through [`FS`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) or `java.nio`, HTTP through `Request`, and so on.
+
+Every script gets the libraries as globals (`Chat`, `Client`, `Player`, `World`, `JsMacros`, ...) plus three variables: `event` (the event that triggered the script), `file` (the script's own `java.io.File`) and `context` (the running script's event container). The [first script](/JSMacros/start/first-script/) page walks through a complete example.
+
+## Reaching Java
+
+Graal exposes `Java.type` for loading a class by its fully qualified name:
+
+```js
+const ArrayList = Java.type("java.util.ArrayList");
+const list = new ArrayList();
+list.add("a");
+Chat.log(list.size());
+```
+
+Going the other way, `Java.from(javaList)` copies a Java list or array into a real JS array, and `Java.to(jsArray, "int[]")` builds a Java array from a JS one. All three, plus `Java.isJavaObject` and `Java.addToClasspath`, are typed in `Graal.d.ts` (see [editor setup](/JSMacros/languages/editor-setup/)). The full list of what Graal's `Java` object does is in the GraalJS documentation.
+
+### Minecraft class names
+
+The 26.x builds are compiled against Mojang's official names (the build script uses `mojmap()`, and the source imports things like `net.minecraft.client.Minecraft`). At runtime that means you ask for the same names, not `class_310` style ones:
+
+```js
+const Minecraft = Java.type("net.minecraft.client.Minecraft");
+const mc = Minecraft.getInstance();
+```
+
+Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The generated typings still carry a `class_${string}` fallback for Minecraft packages that dates from then, so don't read it as the naming scheme.
+
+### Reflection as a fallback
+
+When `Java.type` can't see a class, the [`Reflection`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FReflection/) library looks the class up with `Class.forName` through the mod's own class loader:
+
+```js
+const cls = Reflection.getClass("net.minecraft.client.Minecraft");
+```
+
+`Reflection.getClass(name, name2)` tries the first name and falls back to the second, which is how older scripts supported two mapping schemes at once. It also has `getMethod`, `getDeclaredMethod`, `getField`, `getDeclaredField`, `invokeMethod` and `newInstance`, and the `getDeclared*` variants reach private members. None of it is sandboxed.
+
+## Callbacks
+
+Java methods that take a callback want a `MethodWrapper`, not a JS function. `JavaWrapper.methodToJava` makes one ([`IFWrapper`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/IFWrapper/) documents the interface):
+
+```js
+JsMacros.on("Tick", JavaWrapper.methodToJava((event, context) => {
+    // runs every tick
+}));
+```
+
+[`JsMacros.on`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) takes the event name and the wrapped callback. A second `JavaWrapper.methodToJavaAsync` variant (and a version taking a priority first) runs the callback on a pool thread without making the caller wait.
+
+Each JS script runs in one Graal context, and Graal only lets one thread inside a context at a time. The mod works around that with a queue: callbacks wait their turn, and calls like `Client.waitTick` hand the turn on while sleeping. Two practical consequences:
+
+- A busy loop in a callback blocks every other callback of that script.
+- `JavaWrapper.deferCurrentTask()` puts the current task at the back of the queue. It is JS only, and calling it so that two tasks wait on each other deadlocks the script.
+
+The [threads and ticks guide](/JSMacros/guides/threads-and-ticks/) covers this in more depth, and [events](/JSMacros/guides/events/) lists what you can listen for.
+
+## Graal options
+
+Settings, then the Languages section, has an "Extra Graal Options" map. Entries are passed to Graal as engine options when each script's context is built, so you can set things like `js.ecmascript-version` there. A name Graal does not recognize is logged as `Invalid GraalVM option: <name> = <value>` and the script still runs. The contexts are created with all host access, native access and experimental options allowed.
+
+<Aside type="note">
+Which options your bundled GraalJS accepts is a Graal question. The mod passes the keys through without checking them.
+</Aside>
+
+## Reading errors
+
+Exceptions coming back from Java show the Java class and message (for example `java.lang.ClassNotFoundException: some.Missing`), followed by the stack with script file and line numbers. Two JS-side mistakes get rewritten into something readable:
+
+- Wrong argument count on a Java method becomes `ArityError on method <class>.<method>` with the counts it accepts and how many you gave.
+- Arguments of the wrong type become `OverloadError on method <Class>.<method>`, then the list of signatures that exist and the types you passed.
+
+Both come from calls like `Chat.log()` with the wrong shape, so check the method's page in the [API reference](/JSMacros/api/) first. Anything else keeps Graal's own message.

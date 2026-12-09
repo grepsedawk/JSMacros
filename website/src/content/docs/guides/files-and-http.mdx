@@ -1,0 +1,90 @@
+---
+title: Files and HTTP
+description: Read and write files with the FS library, call web APIs with Request, and what scripts are able to touch.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+2 libraries cover talking to the outside world. [FS](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) reads and writes files, and [Request](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FRequest/) makes HTTP and websocket calls. Both are plain Java underneath, which is why a few things below are blunter than you might expect.
+
+## Files
+
+Paths you give FS are relative to the folder the running script lives in (for a script run without a file, that falls back to `config/jsMacros/Macros/`). If your script is `Macros/tools/counter.js`, then `FS.open("count.txt")` is `Macros/tools/count.txt`.
+
+`FS.open(path)` returns a [FileHandler](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/FileHandler/), and that does the reading and writing. A counter that survives restarts, like so:
+
+```js
+const file = FS.open("count.txt");
+let count = 0;
+if (FS.exists("count.txt")) {
+    count = parseInt(file.read(), 10) || 0;
+}
+count++;
+file.write(String(count));
+Chat.log("this script has run " + count + " times");
+```
+
+`write` replaces the whole file (it creates the file if it is missing, but not missing folders), `append` adds to the end, and `read` returns the contents as a string. Text is UTF-8 unless you pass a charset as a second argument to `FS.open`. There are byte versions too: `readBytes`, and `write` and `append` accept a byte array. For big files, `readLines()` gives an iterator you should `close()` when done.
+
+The rest of the FS library handles the filesystem around the file:
+
+- `FS.exists(path)`, `FS.isFile(path)`, `FS.isDir(path)`
+- `FS.list(path)` returns the names in a folder (or null if it is not one)
+- `FS.makeDir(path)` creates one folder, `FS.createFile(path, name, true)` also creates any missing parents
+- `FS.copy(from, to)`, `FS.move(from, to)`, `FS.unlink(path)` (deletes)
+- `FS.combine(a, b)` joins 2 path pieces, `FS.getName(path)` and `FS.getDir(path)` split them
+- `FS.walkFiles(path, maxDepth, followLinks, visitor)` visits a whole tree
+
+### JSON
+
+Use the JSON built into JavaScript. There is nothing to import:
+
+```js
+const save = FS.open("settings.json");
+const settings = FS.exists("settings.json") ? JSON.parse(save.read()) : { greeting: "hi" };
+settings.runs = (settings.runs || 0) + 1;
+save.write(JSON.stringify(settings, null, 2));
+```
+
+## HTTP
+
+`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode` and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail:
+
+```js
+try {
+    const res = Request.get("https://api.example.com/status", { "Accept": "application/json" });
+    const data = JSON.parse(res.text());
+    Chat.log("status: " + data.state);
+} catch (e) {
+    Chat.log("request failed: " + e);
+}
+```
+
+(Replace `api.example.com` with a real API, that one is a placeholder.) `Response.json()` is deprecated and returns nothing useful; parse `text()` yourself.
+
+For other methods or more control, `Request.create(url)` gives an [HTTPRequest](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest/) you can add headers to and send with `get()`, `post(data)`, `put(data)` or `send(method, data)`. It also has `setConnectTimeout` and `setReadTimeout`, but the request code never applies them to the connection, so don't count on them to stop a request that hangs.
+
+### Websockets
+
+`Request.createWS(url)` returns a [Websocket](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/Websocket/). Assign callbacks to its `onConnect`, `onTextMessage`, `onDisconnect`, `onError` and `onFrame` fields, then call `connect()`. The callbacks need `JavaWrapper.methodToJava`, same as other listeners:
+
+```js
+const ws = Request.createWS("wss://echo.example.com");
+ws.onTextMessage = JavaWrapper.methodToJava((socket, text) => {
+    Chat.log("got: " + text);
+});
+ws.onConnect = JavaWrapper.methodToJava((socket, headers) => {
+    ws.sendText("hello");
+});
+ws.connect();
+```
+
+When you are done, `ws.close()`. Callbacks only fire while the script that created the socket is still alive, so use a [service](/JSMacros/guides/services/) for a long-lived connection.
+
+## What scripts can do
+
+<Aside type="caution" title="Read scripts from strangers before you run them">
+FS is not sandboxed. The path is resolved against the script's folder with nothing checking where it ends up, so an absolute path or `..` reaches anywhere your user account can: `FS.open("../../saves/...")`, your home folder, other programs' files. Request has no allowlist, so a script can send anything it can read to any host. And scripts are not limited to these libraries anyway, since the Reflection library and the language's own Java access give them the whole JVM.
+</Aside>
+
+Install scripts the way you would install any program you downloaded: from people you trust, after reading them. Look for `FS.`, `Request.`, `Reflection.` and `Java.type` first.

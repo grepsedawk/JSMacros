@@ -1,0 +1,51 @@
+---
+title: Your first script
+description: Write a script, bind it to a key in the hub, and run it.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+A script is a file in `config/jsMacros/Macros/`. The mod does nothing with it until you bind it to a trigger in the [hub](/JSMacros/start/hub/): a key, or an event.
+
+## Write it
+
+Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` (if you leave off the extension, the mod adds the default one for your highest priority language). Then press Edit to open the built-in editor and paste this in, like so:
+
+```js
+const name = "ToggleScript";
+const enabled = GlobalVars.toggleBoolean(name);
+Chat.log(name + (enabled ? " enabled" : " disabled"));
+
+while (GlobalVars.getBoolean(name)) {
+    Chat.log("do stuff here...");
+    Client.waitTick(20);
+}
+```
+
+Save with the Save button or `Ctrl+S`.
+
+The first call flips a named boolean in [GlobalVars](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) and returns the new value. If it is now on, the loop runs, logging to chat once per second (`Client.waitTick(20)` waits 20 client ticks). Press the key again and a second copy of the script flips the flag off, so the first copy's loop ends.
+
+## Bind it
+
+<Steps>
+
+1. On the row you added, click the key button and press the key you want. The label reads `- Press A Key -` while it listens.
+2. Click the Enabled/Disabled button at the left of the row so it says Enabled and turns green. New rows start disabled.
+3. Close the hub and press your key in game.
+
+</Steps>
+
+The small square buttons next to the key choose when it fires (rising, falling or both, matching the `KEY_RISING`, `KEY_FALLING` and `KEY_BOTH` trigger types) and whether the script is joined. Leave both alone for now.
+
+<Aside type="caution">
+By default, Key events are not delivered while any screen is open, including the inventory and the hub itself. That is the `disableKeyWhenScreenOpen` setting (Settings, General), which defaults to on. Close the hub before testing the key. Scripts that press keys with the [KeyBind](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FKeyBind/) library still work with a screen open.
+</Aside>
+
+## Trying a script without binding it
+
+The Run button at the top right of the list opens the file picker and runs the file you select once, with no trigger. It is the quickest way to test something like `Chat.log("hi")`.
+
+## Binding to an event instead
+
+Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick` and so on). The event data is available inside the script as `event`. [Events and triggers](/JSMacros/guides/events/) covers which fields each one has.

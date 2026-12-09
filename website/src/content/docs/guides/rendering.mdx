@@ -1,0 +1,157 @@
+---
+title: Drawing on screen and in the world
+description: Put text, rectangles and items on the HUD with Draw2D, and boxes, lines and floating panels in the world with Draw3D.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Everything you draw comes from the [Hud library](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FHud/). `Hud.createDraw2D()` gives you a layer that is drawn over the game screen, and `Hud.createDraw3D()` gives you a layer that is drawn in the world. Nothing shows until you call `register()` on the layer, and it keeps showing until you call `unregister()`.
+
+## Draw2D
+
+A [Draw2D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw2D/) holds a list of elements, each with a position in scaled GUI pixels (the same units the game UI uses, so a window is usually a few hundred wide, not 1920). `d.getWidth()` and `d.getHeight()` give the current size.
+
+| Add with | Element |
+|---|---|
+| `addText(text, x, y, color, shadow)` | [Text](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Text/), from a string or a TextHelper |
+| `addRect(x1, y1, x2, y2, color)` | [Rect](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Rect/), corner to corner, with optional `alpha` and `rotation` |
+| `addLine(x1, y1, x2, y2, color)` | [Line](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Line/), optional `width` |
+| `addItem(x, y, id)` | [Item](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Item/), by id like `"minecraft:diamond"` or an ItemStackHelper |
+| `addImage(...)` | [Image](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Image/), from a registered texture id and a region of it |
+
+Colors are `0xRRGGBB` numbers. Each `add*` returns the element, so you can keep it and change it later with setters like `setText`, `setColor` or `moveTo`. There are matching `remove*` calls on the layer, and `setVisible(false)` hides the whole layer without unregistering it.
+
+Build the elements in `setOnInit`, since `register()` clears the layer before calling that function. A small HUD readout, like so:
+
+```js
+const hud = Hud.createDraw2D();
+hud.setOnInit(JavaWrapper.methodToJava((d) => {
+    d.addRect(2, 2, 90, 14, 0x000000, 128);
+    d.addText("hello", 5, 5, 0xFFFFFF, true);
+    d.addItem(2, 18, "minecraft:diamond");
+}));
+hud.register();
+
+event.unregisterOnStop(false, hud);
+```
+
+The last line only works in a [service](/JSMacros/guides/services/), where `event` is an [EventService](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/). It unregisters the layer when the service stops, and the service won't end on its own while something is set to unregister. Layers live in a global list, and I found no code that removes one when a plain script finishes, so call `hud.unregister()` yourself there.
+
+<Aside type="caution">
+Two `addItem` overloads return `null` and add nothing: `addItem(x, y, zIndex, id)` and `addItem(x, y, zIndex, itemStack)`. Use `addItem(x, y, id)`, or a longer form that includes `overlay`, like `addItem(x, y, zIndex, id, overlay)`.
+</Aside>
+
+### Updating on resize with setOnInit
+
+`setOnInit` gives the layer a function that builds its elements. It runs when you call `register()` and again every time the window is resized, so the layout can follow the new size. Before each run, the layer **clears all of its elements**.
+
+That has one consequence worth knowing: if you keep an element in a variable and also update it later (from a Tick listener, say), the variable has to be reassigned inside the init function. Otherwise it points at an element that was removed on the last resize. Here is a service that shows your coordinates in the bottom left corner:
+
+```js
+const hud = Hud.createDraw2D();
+let label = null;
+
+hud.setOnInit(JavaWrapper.methodToJava((d) => {
+    label = d.addText("", 4, d.getHeight() - 12, 0xFFFFFF, true);
+}));
+hud.register();
+
+JsMacros.on("Tick", JavaWrapper.methodToJava(() => {
+    const p = Player.getPlayer();
+    if (label && p) {
+        label.setText(Math.floor(p.getX()) + " " + Math.floor(p.getY()) + " " + Math.floor(p.getZ()));
+    }
+}));
+
+event.unregisterOnStop(true, hud);
+```
+
+Here `unregisterOnStop(true, hud)` passes `true` as the first argument, so the Tick listener is turned off when the service stops, along with the layer. `setOnFailInit` takes a function that receives the error text if the init function throws.
+
+The older `Hud.registerDraw2D(d)` and `Hud.unregisterDraw2D(d)` still work but are deprecated, so use `d.register()` instead.
+
+### Builders
+
+Each element type has a builder, started from the layer: `hud.textBuilder("hi")`, `hud.rectBuilder()`, `hud.lineBuilder()`, `hud.itemBuilder()`, `hud.imageBuilder()`. Chain setters (`pos(x, y)`, `color(r, g, b)`, `zIndex(n)`, `scale(...)`) and finish with `buildAndAdd()`, which creates the element and adds it to the layer. `build()` creates it without adding. Builders are the easier route when an element has many options.
+
+```js
+hud.textBuilder("Low health")
+    .pos(10, 30)
+    .color(255, 64, 64)
+    .shadow(true)
+    .scale(1.5)
+    .buildAndAdd();
+```
+
+## Draw3D
+
+A [Draw3D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw3D/) draws in world coordinates, so you pass block positions or entity positions instead of pixels. Create one with `Hud.createDraw3D()` and `register()` it the same way.
+
+- `addBox(x1, y1, z1, x2, y2, z2, color, fillColor, fill)` is a [Box](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Box/) between 2 corners, with an optional filled interior.
+- `addLine(x1, y1, z1, x2, y2, z2, color)` is a [Line3D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Line3D/).
+- `addTraceLine(x, y, z, color)` draws a [TraceLine](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/TraceLine/) from you to a point, which is handy for pointing at something far away.
+- `addEntityTraceLine(entity, color)` is an [EntityTraceLine](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/EntityTraceLine/), the same idea but aimed at an entity.
+- `addPoint(x, y, z, radius, color)` makes a small box centered on a point.
+
+Outline the block you are standing on and draw a line to the first zombie the world reports, if there is one, like so:
+
+```js
+const d3d = Hud.createDraw3D();
+const p = Player.getPlayer();
+const pos = p.getBlockPos();
+
+d3d.addBox(pos.getX(), pos.getY() - 1, pos.getZ(), pos.getX() + 1, pos.getY(), pos.getZ() + 1, 0x00FF00, 0x00FF00, false);
+
+const zombies = World.getEntities("minecraft:zombie");
+if (zombies.size() > 0) {
+    d3d.addEntityTraceLine(zombies.get(0), 0xFF0000);
+}
+
+d3d.register();
+event.unregisterOnStop(false, d3d);
+```
+
+Each of the 3D elements also has a builder on the Draw3D: `boxBuilder()` (also `boxBuilder(x, y, z)` for a single block), `lineBuilder()`, `traceLineBuilder()`, `entityTraceLineBuilder()` and `surfaceBuilder()`. Chain setters and finish with `buildAndAdd()`. Trace lines draw over terrain by default, walls included:
+
+```js
+d3d.traceLineBuilder()
+    .pos(100, 64, 100)
+    .color(255, 255, 0)
+    .buildAndAdd();
+```
+
+`TraceLine.Builder.alwaysOnTop` is currently inverted: `true` lets terrain hide the line, and `false` draws it on top. `EntityTraceLine.Builder.alwaysOnTop` is not inverted.
+
+### Surfaces
+
+A [Surface](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Surface/) is a flat panel placed in the world that you fill with Draw2D elements (text, rectangles, items), so you can put a sign or a label anywhere. A surface is a Draw2D itself, so it has the same `addText`, `addRect` and `addItem` calls, with coordinates in the panel's own units.
+
+`size(width, height)` is in blocks. `minSubdivisions(n)` sets how many drawing units the shorter side has, so `size(2, 1)` with `minSubdivisions(100)` gives you a panel 200 units wide and 100 tall, where an element at x=0 to 200 spans the full 2 blocks. The default is 1, which is almost never what you want, so set it.
+
+```js
+const d3d = Hud.createDraw3D();
+
+const sign = d3d.surfaceBuilder()
+    .pos(100, 66, 100)
+    .size(2, 1)
+    .minSubdivisions(100)
+    .rotateToPlayer(true)
+    .buildAndAdd();
+
+sign.addRect(0, 0, 200, 100, 0x202020, 200);
+sign.addText("Base", 10, 10, 0xFFFFFF, true);
+
+d3d.register();
+```
+
+`rotateToPlayer(true)` turns the panel to face you each frame. You can instead set a fixed angle with `xRotation`, `yRotation` and `zRotation` (or `rotation(x, y, z)`), and `bindToEntity(entity)` with `boundOffset(x, y, z)` makes it follow an entity. `renderBack` (on by default) draws the back face too.
+
+Lighting has 3 modes:
+
+- `fullBrightLight()` is the default. The panel is always fully lit, regardless of the world.
+- `worldLight()` samples block and sky light at the panel's position every frame, so it dims in dark places and at night.
+- `light(blockLight, skyLight)` pins it to fixed levels, each 0 to 15.
+
+The same 3 are available on a built Surface as `setFullBrightLight()`, `setWorldLight()` and `setLight(block, sky)`.
+
+If 2 surfaces or elements flicker where they overlap (z-fighting), `zIndex(scale)` on the builder changes how far, in blocks, each z-index step offsets an element; the default is 0.001.

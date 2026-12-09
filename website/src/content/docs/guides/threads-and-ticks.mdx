@@ -1,0 +1,83 @@
+---
+title: Threads and ticks
+description: How scripts are scheduled, how to wait without freezing the game, how to run code on the main thread, and how to share state or stop a script.
+---
+
+Every time a script runs, it gets its own thread from a pool, separate from the game's main thread. That is why a script can loop and sleep without freezing the game. It is also why a few things behave differently from what you might expect.
+
+## Waiting
+
+Two functions pause your script:
+
+- [`Client.waitTick()`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FClient/) waits for the next client tick. `Client.waitTick(n)` waits for `n` ticks. A normal game runs 20 ticks a second, so `Client.waitTick(20)` is about a second, and it keeps the script in step with the game if the game lags.
+- [`Time.sleep(ms)`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FTime/) sleeps for a number of milliseconds of real time.
+
+Prefer ticks when you are reading or changing game state, since nothing in the game changes between ticks. There is no built-in "wait until" helper. Write the loop yourself:
+
+```js
+while (Player.getPlayer().isOnFire()) {
+    Client.waitTick();
+}
+```
+
+Both calls throw if the script is stopped while it waits. You normally never catch that, the script just ends.
+
+### One thing at a time (JavaScript)
+
+GraalJS can only run one thread of a script's code at a time. The script body and your callbacks take turns, and a turn only changes hands when something waits, such as `Client.waitTick`, `Time.sleep` or the end of a callback. So two callbacks of the same script never run at the same moment, and you don't need locks around plain variables. A callback that never returns or waits will starve everything else in that script, including its own main body.
+
+## The main thread
+
+The game's main thread draws frames and ticks the world. Many calls work fine from a script thread, and some hand their work to the main thread themselves (`Chat.say` does this).
+
+When you need to run your own code there, use `Client.runOnMainThread`:
+
+```js
+Client.runOnMainThread(JavaWrapper.methodToJava(() => {
+    Chat.log("on the main thread");
+}));
+```
+
+By default the call queues the work and returns right away. To wait until it has run, pass all three arguments: `Client.runOnMainThread(callback, true, 1000)`, where the last number is the watchdog time in ms. There is no two-argument form that waits, `(callback, 1000)` only changes the watchdog time. The watchdog stops the script if the main-thread work takes longer than that, the default is the max joined lock time from Settings. Called from the main thread already, it just runs.
+
+Keep that code short. While it runs the game doesn't draw.
+
+## Joined events and the waitTick error
+
+A script bound to an event normally runs next to the game. If you turn on **joined** for it (see [events](/JSMacros/guides/events/#joined-or-not)), the game waits for the script. Then the script's thread is treated as part of the main thread, and anything that would wait on the main thread throws instead of waiting:
+
+- `Client.waitTick`
+- `Client.runOnMainThread`, when you aren't already on the main thread
+- `Client.ping`
+
+The error reads "Attempted to wait on a thread that is currently joined to main!". The cause is circular waiting: the game waits for your script, and your script waits for the game's next tick. `Time.sleep` doesn't check, but it would still hold the game for the whole time, and the watchdog ends the script once it exceeds the max joined lock time (500 ms by default).
+
+Two ways out. Leave the script non-joined if it doesn't need to change the event. Or, in a `JsMacros.on` callback, call `ctx.releaseLock()` (the second callback argument) when you've made your decision. After that the thread is no longer joined and waits work.
+
+## Sharing state between scripts
+
+Each script run has its own variables, and they disappear when it ends. [`GlobalVars`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) is a store that all scripts share until the game closes:
+
+```js
+GlobalVars.putInt("kills", 0);
+GlobalVars.incrementAndGetInt("kills");
+const kills = GlobalVars.getInt("kills");
+```
+
+There are typed put and get pairs for `Int`, `String`, `Double` and `Boolean`, plus `putObject` and `getObject`. `getType(name)` tells you what is stored, `toggleBoolean(name)` flips a boolean (creating it as `true` if it was missing) and returns the new value, and `remove(name)` deletes a key. A typed getter returns `null` if the key holds a different type.
+
+Objects defined in your own script, like a plain JavaScript object, can't be stored with `putObject` because they belong to that script's engine. Java objects can.
+
+The values live only in memory. A script that wants something to survive a restart has to write a file (see [files and HTTP](/JSMacros/guides/files-and-http/)).
+
+## Stopping scripts
+
+A script ends when its code reaches the end, unless it is holding wrapped callbacks. Once you've created a callback with `JavaWrapper.methodToJava`, the context stays open so the callback can be called later. That is how a script with `JsMacros.on` keeps listening after its last line.
+
+To stop one:
+
+- In the hub, press the Running button at the bottom left and press the X on the script's row. That closes the script. For a service, use the service's Running button instead so its stop handlers run (see [services](/JSMacros/guides/services/)).
+- From code, `JavaWrapper.stop()` closes the current script.
+- Closing a script interrupts its threads, which is why a pending `Client.waitTick` or `Time.sleep` throws and the script unwinds.
+
+[`JsMacros.getOpenContexts()`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) lists the running scripts. Each one is a [`BaseScriptContext`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/language/BaseScriptContext/) with a `closeContext()` method, which is the same thing the X button calls.

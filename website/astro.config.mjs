@@ -1,0 +1,83 @@
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+import { loadApi } from './src/lib/api.mjs';
+
+const site = 'https://grepsedawk.github.io';
+const base = '/JSMacros';
+const repo = 'https://github.com/grepsedawk/JSMacros';
+
+const api = loadApi();
+const apiLinks = (kind) =>
+	(api?.classes ?? [])
+		.filter((entry) => entry.kind === kind)
+		.sort((a, b) => a.title.localeCompare(b.title))
+		.map((entry) => ({ label: entry.title, link: `/api/${entry.slug}/` }));
+
+export default defineConfig({
+	site,
+	base,
+	integrations: [
+		starlight({
+			title: 'JsMacros Reloaded',
+			description: 'Script Minecraft with JavaScript, Ruby or Python. A maintained fork of JsMacros for current Fabric versions.',
+			logo: { src: './src/assets/logo.png', alt: 'JsMacros' },
+			favicon: '/favicon.png',
+			social: [
+				{ icon: 'github', label: 'GitHub', href: repo },
+				{ icon: 'external', label: 'Modrinth', href: 'https://modrinth.com/mod/jsmacros-reloaded' },
+			],
+			editLink: { baseUrl: `${repo}/edit/main/website/` },
+			lastUpdated: true,
+			customCss: ['./src/styles/theme.css', './src/styles/api.css'],
+			expressiveCode: { themes: ['github-dark-dimmed', 'github-light'] },
+			sidebar: [
+				{
+					label: 'Start here',
+					items: [
+						{ label: 'Install', slug: 'start/install' },
+						{ label: 'Your first script', slug: 'start/first-script' },
+						{ label: 'The macro hub', slug: 'start/hub' },
+					],
+				},
+				{
+					label: 'Guides',
+					items: [
+						{ label: 'Events and triggers', slug: 'guides/events' },
+						{ label: 'Threads and ticks', slug: 'guides/threads-and-ticks' },
+						{ label: 'Services', slug: 'guides/services' },
+						{ label: 'Keybinds and input', slug: 'guides/keybinds' },
+						{ label: 'Drawing on screen and in world', slug: 'guides/rendering' },
+						{ label: 'Files, HTTP and storage', slug: 'guides/files-and-http' },
+						{ label: 'Examples', slug: 'guides/examples' },
+					],
+				},
+				{
+					label: 'Languages',
+					items: [
+						{ label: 'JavaScript', slug: 'languages/javascript' },
+						{ label: 'Ruby', slug: 'languages/ruby' },
+						{ label: 'Python', slug: 'languages/python' },
+						{ label: 'Editor setup and typings', slug: 'languages/editor-setup' },
+					],
+				},
+				{
+					label: 'Reference',
+					items: [
+						{ label: 'API overview', link: '/api/' },
+						{ label: 'Libraries', collapsed: false, items: apiLinks('library') },
+						{ label: 'Events', collapsed: true, items: apiLinks('event') },
+						{ label: 'Configuration', slug: 'reference/configuration' },
+						{ label: 'Language extensions', slug: 'reference/extensions' },
+					],
+				},
+				{
+					label: 'Project',
+					items: [
+						{ label: 'About this fork', slug: 'project/about' },
+						{ label: 'Building from source', slug: 'project/building' },
+					],
+				},
+			],
+		}),
+	],
+});
