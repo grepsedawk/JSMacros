@@ -13,10 +13,11 @@ import java.util.stream.Stream;
 
 public class PackageTree {
     public final static Set<String> predefinedClasses = Set.of(
-        "java.lang.Class", "java.lang.Object", "java.lang.Iterable",
+        "java.lang.Class", "java.lang.Object", "java.lang.Iterable", "java.lang.Comparable",
         "java.lang.Throwable", "java.lang.StackTraceElement",
         "java.util.Collection", "java.util.List", "java.util.Map", "java.util.Set",
-        "java.io.Serializable", "java.io.File", "java.net.URL", "java.net.URI"
+        "java.io.Serializable", "java.io.File", "java.io.FileFilter", "java.io.FilenameFilter",
+        "java.net.URL", "java.net.URI"
     );
     // List of reserved keywords #2536
     // https://github.com/microsoft/TypeScript/issues/2536

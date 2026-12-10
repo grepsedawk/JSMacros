@@ -63,7 +63,7 @@ mc = Minecraft.get_instance
   </TabItem>
 </Tabs>
 
-Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The generated typings still carry a `class_${string}` fallback for Minecraft packages that dates from then, so don't read it as the naming scheme.
+Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The headers use permissive placeholders for Minecraft internals; they don't verify a class name or its methods. See [editor setup](/JSMacros/languages/editor-setup/) for the typed JsMacros API.
 
 ### Reflection as a fallback
 

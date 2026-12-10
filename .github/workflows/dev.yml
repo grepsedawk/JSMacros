@@ -34,6 +34,15 @@ jobs:
         with:
           cache-overwrite-existing: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: docs/typescript/package-lock.json
+
+      - name: Install TypeScript checker
+        run: npm ci --prefix docs/typescript
+
       - name: Test and package
         shell: bash
         run: |
@@ -42,6 +51,19 @@ jobs:
             -PmcProfile=${{ matrix.profile }} \
             -Pchannel=dev \
             -Pbuild_sha="$SHORT_SHA"
+
+      - name: Check TypeScript declarations and examples
+        run: |
+          npm test --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+          npm run test:package --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: typescript-${{ matrix.profile }}
+          if-no-files-found: error
+          path: |
+            dist/${{ matrix.profile }}/*.zip
+            dist/${{ matrix.profile }}/*.tgz
 
       - name: Test the client smoke harness
         if: matrix.profile == '26.1'

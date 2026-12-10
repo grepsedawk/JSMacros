@@ -35,6 +35,7 @@ doc/
 
 
 docs/web/[0-9]*
+docs/typescript/node_modules/
 
 # Python tooling
 __pycache__/

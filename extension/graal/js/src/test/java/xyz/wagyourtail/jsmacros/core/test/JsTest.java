@@ -10,6 +10,72 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class JsTest extends BaseTest {
 
+    @Test
+    public void javaCollectionInterop() throws InterruptedException {
+        EventCustom custom = runTestScript("""
+                const list = new (Java.type("java.util.ArrayList"))();
+                list.add("hello");
+                list.add("world");
+                event.putString("mapped", JSON.stringify(list.map(value => value.toUpperCase())));
+                event.putInt("length", list.length);
+                const visited = [];
+                list.forEach(value => visited.push(value));
+                event.putString("visited", JSON.stringify(visited));
+                const map = new (Java.type("java.util.LinkedHashMap"))();
+                map.put("key", "value");
+                event.putString("entries", JSON.stringify([...map]));
+                map.forEach((key, value) => event.putString("pair", key + "=" + value));
+                event.putInt("size", map.size());
+                """);
+        assertEquals("[\"HELLO\",\"WORLD\"]", custom.getString("mapped"));
+        assertEquals(2, custom.getInt("length"));
+        assertEquals("[\"hello\",\"world\"]", custom.getString("visited"));
+        assertEquals("[[\"key\",\"value\"]]", custom.getString("entries"));
+        assertEquals("key=value", custom.getString("pair"));
+        assertEquals(1, custom.getInt("size"));
+    }
+
+    @Test
+    public void typeScriptContracts() throws InterruptedException {
+        EventCustom custom = runTestScript("""
+                const StringArray = Java.type("java.lang.String[]");
+                const converted = Java.to(["hey"], "java.lang.String[]");
+                const allocated = new StringArray(1);
+                allocated[0] = "hey";
+                event.putString("strings", [typeof converted[0], converted[0], allocated[0], JSON.stringify(Java.from(converted))].join(","));
+                const list = new (Java.type("java.util.ArrayList"))();
+                list.add("a");
+                list.add("b");
+                const array = list.toArray(length => new StringArray(length));
+                event.putString("toArray", array.getClass().getName() + ":" + array.length);
+                const scores = Java.type("java.util.Map").of("score", 1);
+                event.putString("index", scores["score"] + ":" + scores["missing"]);
+                const map = new (Java.type("java.util.HashMap"))();
+                event.putString("set", String(map.set("a", 1) === map));
+                event.putString("hostMap", [map.has("a"), JSON.stringify([...map.keys()]), JSON.stringify([...map.entries()]),
+                    map.delete("a"), map.has("a")].join(","));
+                map.put("k", 1);
+                event.putString("nulls", [
+                    map.get("missing"), map.put("new", 2), map.remove("missing"), map.putIfAbsent("other", 3), map.replace("missing", 4),
+                    map.compute("absent", (key, value) => value), map.containsKey("absent"),
+                    map.computeIfAbsent("none", key => null), map.containsKey("none"),
+                    map.compute("k", () => null), map.containsKey("k"),
+                    map.merge("new", 5, () => null), map.containsKey("new")
+                ].map(String).join(","));
+                const Optional = Java.type("java.util.Optional");
+                event.putString("orElse", String(Optional.empty().orElse(null)) + ":" + Optional.of("present").orElse(null));
+                event.joinable = true;
+                """);
+        assertEquals("string,hey,hey,[\"hey\"]", custom.getString("strings"));
+        assertEquals("[Ljava.lang.String;:2", custom.getString("toArray"));
+        assertEquals("1:undefined", custom.getString("index"));
+        assertEquals("true", custom.getString("set"));
+        assertEquals("true,[\"a\"],[[\"a\",1]],true,false", custom.getString("hostMap"));
+        assertEquals("null,null,null,null,null,null,false,null,false,null,false,null,false", custom.getString("nulls"));
+        assertEquals("null:present", custom.getString("orElse"));
+        assertTrue(custom.joinable);
+    }
+
     @Override
     public String getLang() {
         return "js";

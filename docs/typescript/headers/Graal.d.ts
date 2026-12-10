@@ -88,35 +88,39 @@ declare namespace Java {
 
 type JavaTypeList = ListPackages<typeof Packages>;
 
-type ListPackages<T extends object, P extends string = ''> =
-    IsStrictAny<T> extends true ? never : T extends JavaClassArg ? P :
-    { [K in keyof T]: ListPackages<T[K], P extends '' ? K : `${P}.${K}`> }[keyof T];
+type ListPackages<T, P extends string = ''> =
+    IsStrictAny<T> extends true ? never : T extends JavaClassArg ? P : T extends object ?
+    { [K in keyof T & string]: ListPackages<T[K], P extends '' ? K : `${P}.${K}`> }[keyof T & string] : never;
 
-namespace GetJava {
+declare namespace GetJava {
 
     type Type$Graal<P extends string, _K extends keyof Primitive<any> = 'type'> =
         IsStrictAny<P> extends true ? any :
         P extends `${string}[]` ? (ArrayType<P> extends JavaArray<infer T> ? typeof Packages.java.lang.Array<T> : never) :
-        P extends keyof Primitives ? Primitives[P][_K] : Type<P>;
+        P extends keyof Primitives ? Primitives[P][_K] :
+        P extends `net.minecraft.${string}` ? Packages.net.McClass : Type<P>;
 
     type ArrayType<P extends string, _K extends keyof Primitive<any> = 'type'> =
-        P extends `${infer C extends string}[]` ? JavaArray<ArrayType<C>> :
-        Type$Graal<P, _K> extends { readonly class: JavaClass<infer T> } ? T : unknown;
+        P extends `${infer C extends string}[]` ? JavaArray<ArrayType<C, _K>> :
+        P extends 'java.lang.String' ? string :
+        P extends keyof Primitives ? _K extends 'from' ? Primitives[P]['from'] :
+        Primitives[P]['type'] extends PrimitiveClass<infer T> ? T : never :
+        Type$Graal<P> extends { readonly class: JavaClass<infer T> } ? T : unknown;
 
     type GraalTo<P extends string> = IsStrictAny<P> extends true ? any : ArrayType<P>;
     type GraalJsArr<P extends string> = IsStrictAny<P> extends true ? any : JavaToJsArr<ArrayType<P, 'from'>>;
-    type JavaToJsArr<T> = IsStrictAny<P> extends true ? any : T extends JavaArray<infer C> ? JavaToJsArr<C>[] : T;
+    type JavaToJsArr<T> = IsStrictAny<T> extends true ? any : T extends JavaArray<infer C> ? JavaToJsArr<C>[] : T;
 
     type Type$Reflection<P extends string> =
         P extends keyof Primitives ? Primitives[P]['type']['class'] : TypeClass<P>;
 
-    type TypeClass<T> = Type<T>['class'] extends infer C extends JavaClass<any> ?
-        IsStrictAny<C> extends false ? C : unknown : unknown;
+    type TypeClass<P extends string> = Type$Graal<P> extends { readonly class: infer C extends JavaClass<any> } ? C : unknown;
 
-    type Type<P extends string, T extends object = typeof Packages> =
+    type Type<P extends string, T = typeof Packages> =
         IsStrictAny<T> extends true ? unknown :
-        P extends `${infer K}.${infer R}` ? Type<R, T[K]> :
-        P extends '' ? T extends (abstract new (...args: any[]) => any) & { readonly class: JavaClass } ? T : unknown : Type<'', T[P]>;
+        P extends `${infer K}.${infer R}` ? K extends keyof T ? Type<R, T[K]> : unknown :
+        P extends '' ? T extends (abstract new (...args: any[]) => any) & { readonly class: JavaClass } ? T : unknown :
+        P extends keyof T ? Type<'', T[P]> : unknown;
 
     type Primitives = {
         boolean: Primitive<boolean, boolean>;
@@ -156,7 +160,7 @@ type IsStrictAny<T> = 0 | 1 extends (T extends never ? 1 : 0) ? true : false;
 /** One of the root packages in java. */ declare var edu:    JavaPackage<'edu'>;
 /** One of the root packages in java. */ declare var org:    JavaPackage<'org'>;
 
-type JavaPackage<R extends string> = JavaPackageColoring & typeof Packages[R];
+type JavaPackage<R extends string> = JavaPackageColoring & (R extends keyof typeof Packages ? typeof Packages[R] : unknown);
 interface JavaPackageColoring extends SuppressFunctionProperties {
 
     /** java package, no constructor, just for coloring */
@@ -200,10 +204,10 @@ declare namespace Packages {
 
                 static forName<C extends string>(className: C): GetJava.TypeClass<C>;
                 static forName<C extends JavaTypeList>(className: C): GetJava.TypeClass<C>;
-                static forName<C extends string>(name: C, initialize: boolean, loader: ClassLoader): GetJava.TypeClass<C>;
-                static forName<C extends JavaTypeList>(name: C, initialize: boolean, loader: ClassLoader): GetJava.TypeClass<C>;
-                static forName<C extends string>(module: Module, name: C): GetJava.TypeClass<C>;
-                static forName<C extends JavaTypeList>(module: Module, name: C): GetJava.TypeClass<C>;
+                static forName<C extends string>(name: C, initialize: boolean, loader: Packages.java.lang.ClassLoader | null): GetJava.TypeClass<C>;
+                static forName<C extends JavaTypeList>(name: C, initialize: boolean, loader: Packages.java.lang.ClassLoader | null): GetJava.TypeClass<C>;
+                static forName<C extends string>(module: Packages.java.lang.Module, name: C): GetJava.TypeClass<C>;
+                static forName<C extends JavaTypeList>(module: Packages.java.lang.Module, name: C): GetJava.TypeClass<C>;
 
                 arrayType(): Class<JavaArray<T>>;
                 asSubclass<U>(clazz: Class<U>): Class<U>;
@@ -213,16 +217,16 @@ declare namespace Packages {
                 desiredAssertionStatus(): boolean;
                 getAnnotatedInterfaces(): JavaArray<reflect.AnnotatedType>;
                 getAnnotatedSuperclass(): reflect.AnnotatedType;
-                getAnnotation<A extends annotation.Annotation>(annotationClass: Class<A>): A?;
+                getAnnotation<A extends annotation.Annotation>(annotationClass: Class<A>): A | null;
                 getAnnotations(): JavaArray<annotation.Annotation>;
                 getAnnotationsByType<A extends annotation.Annotation>(annotationClass: Class<A>): JavaArray<A>;
                 getCanonicalName(): string;
                 getClasses(): JavaArray<Class<any>>;
-                getClassLoader(): ClassLoader;
+                getClassLoader(): Packages.java.lang.ClassLoader | null;
                 getComponentType(): T extends JavaArray<infer C> ? Class<C> : null;
                 getConstructor(...parameterTypes: JavaVarArgs<JavaClassArg>): reflect.Constructor<T>;
                 getConstructors(): JavaArray<reflect.Constructor<any>>;
-                getDeclaredAnnotation<A extends annotation.Annotation>(annotationClass: Class<A>): A?;
+                getDeclaredAnnotation<A extends annotation.Annotation>(annotationClass: Class<A>): A | null;
                 getDeclaredAnnotations(): JavaArray<annotation.Annotation>;
                 getDeclaredAnnotationsByType<A extends annotation.Annotation>(annotationClass: Class<A>): JavaArray<A>;
                 getDeclaredClasses(): JavaArray<Class<any>>;
@@ -236,7 +240,7 @@ declare namespace Packages {
                 getEnclosingClass(): Class<any>;
                 getEnclosingConstructor(): reflect.Constructor<any>;
                 getEnclosingMethod(): reflect.Method;
-                getEnumConstants(): JavaArray<T>?;
+                getEnumConstants(): JavaArray<T> | null;
                 getField(name: string): reflect.Field;
                 getFields(): JavaArray<reflect.Field>;
                 getGenericInterfaces(): JavaArray<reflect.Type>;
@@ -245,15 +249,15 @@ declare namespace Packages {
                 getMethod(name: string, ...parameterTypes: JavaVarArgs<JavaClassArg>): reflect.Method;
                 getMethods(): JavaArray<reflect.Method>;
                 getModifiers(): number;
-                getModule(): Module;
+                getModule(): Packages.java.lang.Module;
                 getName(): string;
                 getNestHost(): Class<any>;
                 getNestMembers(): JavaArray<Class<any>>;
-                getPackage(): Package;
+                getPackage(): Packages.java.lang.Package;
                 getPackageName(): string;
                 getPermittedSubclasses(): JavaArray<Class<any>>;
                 getProtectionDomain(): security.ProtectionDomain;
-                getRecordComponents(): JavaArray<reflect.RecordComponent>?;
+                getRecordComponents(): JavaArray<reflect.RecordComponent> | null;
                 getResource(name: string): net.URL;
                 getResourceAsStream(name: string): io.InputStream;
                 getSigners(): JavaArray<Object>;
@@ -379,7 +383,7 @@ declare namespace Packages {
             interface Iterable<T> extends globalThis.Iterable<T> {
 
                 iterator(): util.Iterator<T>;
-                forEach(action: MethodWrapper<T>): void;
+                forEach(action: JavaSyncConsumer<T>): void;
                 spliterator(): util.Spliterator<T>;
 
             }
@@ -410,12 +414,12 @@ declare namespace Packages {
                 remove(o: E): boolean;
                 remove(o: any): boolean;
                 removeAll(c: Collection<any>): boolean;
-                removeIf(filter: MethodWrapper<E, any, boolean>): boolean;
+                removeIf(filter: JavaSyncPredicate<E>): boolean;
                 retainAll(c: Collection<any>): boolean;
                 size(): number;
                 stream(): stream.Stream<E>;
                 toArray(a?: E[]): JavaArray<E>;
-                toArray(generator: MethodWrapper<int, any, E[]>): JavaArray<E>;
+                toArray(generator: JavaSyncIntFunction<JavaArray<E>>): JavaArray<E>;
 
             }
 
@@ -428,7 +432,7 @@ declare namespace Packages {
                 static of<E>(...elements: JavaVarArgs<E>): JavaList<E>;
 
             }
-            interface List<E> extends Collection<E>, lang.Iterable<E>, globalThis.Array<E> {
+            interface List<E> extends Collection<E>, Omit<globalThis.Array<E>, keyof Collection<E> | 'sort'> {
                 [n: int | `${bigint}`]: E;
 
                 add(index: int, element: E): void;
@@ -440,14 +444,14 @@ declare namespace Packages {
                 indexOf(e: any): number;
                 lastIndexOf(e: E): number;
                 lastIndexOf(e: any): number;
-                listIterator(): ListIterator<E>;
-                listIterator(index: int): ListIterator<E>;
+                listIterator(): Packages.java.util.ListIterator<E>;
+                listIterator(index: int): Packages.java.util.ListIterator<E>;
                 remove(index: int): E;
                 remove(o: E): boolean;
                 remove(o: any): boolean;
-                replaceAll(operator: MethodWrapper<E, any, E>): void;
+                replaceAll(operator: JavaSyncUnaryOperator<E>): void;
                 set(index: int, element: E): E;
-                sort(c: MethodWrapper<E, E, number>): void;
+                sort(c: JavaSyncComparator<E>): void;
                 subList(fromIndex: int, toIndex: int): List<E>;
 
             }
@@ -458,8 +462,8 @@ declare namespace Packages {
                 /** @deprecated */ static prototype: undefined;
 
                 static copyOf<K, V>(map: Map<K, V>): Map<K, V>;
-                static entry<K, V>(k: K, v: V): Map$Entry<K, V>;
-                static ofEntries<K, V>(...entries: JavaVarArgs<Map$Entry<K, V>>): Map<K, V>;
+                static entry<K, V>(k: K, v: V): Packages.java.util.Map$Entry<K, V>;
+                static ofEntries<K, V>(...entries: JavaVarArgs<Packages.java.util.Map$Entry<K, V>>): Map<K, V>;
                 static of<K, V>(k1: K, v1: V): Map<K, V>;
                 static of<K, V>(k1: K, v1: V, k2: K, v2: V): Map<K, V>;
                 static of<K, V>(k1: K, v1: V, k2: K, v2: V, k3: K, v3: V): Map<K, V>;
@@ -472,36 +476,38 @@ declare namespace Packages {
                 static of<K, V>(k1: K, v1: V, k2: K, v2: V, k3: K, v3: V, k4: K, v4: V, k5: K, v5: V, k6: K, v6: V, k7: K, v7: V, k8: K, v8: V, k9: K, v9: V, k10: K, v10: V): Map<K, V>;
 
             }
-            interface Map<K, V> extends globalThis.Map<K, V> {
-                [k: string | number]: V;
+            interface Map<K, V> extends Omit<globalThis.Map<K, V>, 'forEach' | 'get' | 'values' | 'size' | 'set'> {
+                [key: string | number]: V | undefined;
 
+                set(key: K, value: V): this;
                 clear(): void;
-                compute(key: K, remappingFunction: MethodWrapper<K, V, V>): V?;
-                computeIfAbsent(key: K, mappingFunction: MethodWrapper<K, any, V>): V;
-                computeIfPresent(key: K, remappingFunction: MethodWrapper<K, NonNullable<V>, V>): V;
+                compute(key: K, remappingFunction: JavaSyncBiFunction<K, V | null, V | null>): V | null;
+                computeIfAbsent(key: K, mappingFunction: JavaSyncFunction<K, NonNullable<V>>): V;
+                computeIfAbsent(key: K, mappingFunction: JavaSyncFunction<K, V | null>): V | null;
+                computeIfPresent(key: K, remappingFunction: JavaSyncBiFunction<K, NonNullable<V>, V | null>): V | null;
                 containsKey(key: K): boolean;
                 containsKey(key: any): boolean;
                 containsValue(value: V): boolean;
                 containsValue(value: any): boolean;
-                entrySet(): Set<Map$Entry<K, V>>;
-                forEach(action: MethodWrapper<K, V>): void;
-                get(key: K): V?;
-                get(key: any): V?;
+                entrySet(): Set<Packages.java.util.Map$Entry<K, V>>;
+                forEach(action: JavaSyncBiConsumer<K, V>): void;
+                get(key: K): V | null;
+                get(key: any): V | null;
                 getOrDefault(key: K, defaultValue: V): V;
                 getOrDefault(key: any, defaultValue: V): V;
                 isEmpty(): boolean;
                 keySet(): Set<K>;
-                merge(key: K, value: V, remappingFunction: MethodWrapper<V, V, V>): V;
-                put(key: K, value: V): V;
+                merge(key: K, value: NonNullable<V>, remappingFunction: JavaSyncBiFunction<NonNullable<V>, NonNullable<V>, V | null>): V | null;
+                put(key: K, value: V): V | null;
                 putAll(m: Map<K, V>): void;
-                putIfAbsent(key: K, value: V): V?;
-                remove(key: K): V?;
-                remove(key: any): V?;
+                putIfAbsent(key: K, value: V): V | null;
+                remove(key: K): V | null;
+                remove(key: any): V | null;
                 remove(key: K, value: V): boolean;
                 remove(key: any, value: any): boolean;
-                replace(key: K, value: V): V;
+                replace(key: K, value: V): V | null;
                 replace(key: K, oldValue: V, newValue: V): boolean;
-                replaceAll(fn: MethodWrapper<K, V, V>): void;
+                replaceAll(fn: JavaSyncBiFunction<K, V, V>): void;
                 size(): number;
                 values(): Collection<V>;
 
@@ -566,10 +572,11 @@ declare namespace Packages {
                 lastModified(): number;
                 length(): number;
                 list(): JavaArray<string>;
-                list(filter: MethodWrapper<File, string, boolean>): JavaArray<string>;
+                list(filter: FilenameFilter | ((dir: File, name: string) => boolean)): JavaArray<string>;
                 listFiles(): JavaArray<File>;
-                listFiles(filter: MethodWrapper<File, any, boolean>): JavaArray<File>;
-                listFiles(filter: MethodWrapper<File, string, boolean>): JavaArray<File>;
+                // Graal cannot pick between these overloads for a plain function, whatever its arity.
+                listFiles(filter: FileFilter): JavaArray<File>;
+                listFiles(filter: FilenameFilter): JavaArray<File>;
                 mkdir(): boolean;
                 mkdirs(): boolean;
                 renameTo(dest: File): boolean;
@@ -590,7 +597,29 @@ declare namespace Packages {
             }
             interface Serializable {}
 
-            export { File, Serializable }
+            abstract class FileFilter extends java.lang.Interface {
+                static readonly class: JavaClass<FileFilter>;
+                /** @deprecated */ static prototype: undefined;
+            }
+            interface FileFilter {
+                readonly [JavaSAM.FileFilter]: (pathname: File) => boolean;
+
+                accept(pathname: File): boolean;
+
+            }
+
+            abstract class FilenameFilter extends java.lang.Interface {
+                static readonly class: JavaClass<FilenameFilter>;
+                /** @deprecated */ static prototype: undefined;
+            }
+            interface FilenameFilter {
+                readonly [JavaSAM.FilenameFilter]: (dir: File, name: string) => boolean;
+
+                accept(dir: File, name: string): boolean;
+
+            }
+
+            export { File, FileFilter, FilenameFilter, Serializable }
 
         }
 
@@ -601,12 +630,12 @@ declare namespace Packages {
                 static readonly class: JavaClass<URL>;
                 /** @deprecated */ static prototype: undefined;
 
-                static setURLStreamHandlerFactory(fac: URLStreamHandlerFactory): void;
+                static setURLStreamHandlerFactory(fac: Packages.java.net.URLStreamHandlerFactory): void;
 
                 constructor (spec: string);
-                constructor (protocol: string, host: string, port: int, file: string, handler?: URLStreamHandler);
+                constructor (protocol: string, host: string, port: int, file: string, handler?: Packages.java.net.URLStreamHandler);
                 constructor (protocol: string, host: string, file: string);
-                constructor (context: URL, spec: string, handler?: URLStreamHandler);
+                constructor (context: URL, spec: string, handler?: Packages.java.net.URLStreamHandler);
 
                 getAuthority(): string;
                 getContent(classes?: JavaClassArg[]): any;
@@ -619,7 +648,7 @@ declare namespace Packages {
                 getQuery(): string;
                 getRef(): string;
                 getUserInfo(): string;
-                openConnection(proxy?: Proxy): URLConnection;
+                openConnection(proxy?: Packages.java.net.Proxy): Packages.java.net.URLConnection;
                 openStream(): io.InputStream;
                 sameFile(other: URL): boolean;
                 toExternalForm(): string;
@@ -679,9 +708,54 @@ type char   = number | string;
 type byte   = number & {};
 type short  = number & {};
 type int    = number & {};
-type long   = number | BigInt;
+type long   = number | bigint;
 type float  = number & {};
 type double = number & {};
+
+/** Type-only keys that tell Java functional interfaces apart. They do not exist at runtime. */
+declare namespace JavaSAM {
+    const Runnable: unique symbol;
+    const Comparator: unique symbol;
+    const Consumer: unique symbol;
+    const BiConsumer: unique symbol;
+    const Function: unique symbol;
+    const BiFunction: unique symbol;
+    const UnaryOperator: unique symbol;
+    const BinaryOperator: unique symbol;
+    const IntFunction: unique symbol;
+    const Predicate: unique symbol;
+    const BiPredicate: unique symbol;
+    const Supplier: unique symbol;
+    const FileFilter: unique symbol;
+    const FilenameFilter: unique symbol;
+}
+
+type JavaRunnable = { readonly [JavaSAM.Runnable]: () => void };
+type JavaComparator<T> = { readonly [JavaSAM.Comparator]: (first: T, second: T) => number };
+type JavaConsumer<T> = { readonly [JavaSAM.Consumer]: (value: T) => void };
+type JavaBiConsumer<T, U> = { readonly [JavaSAM.BiConsumer]: (first: T, second: U) => void };
+type JavaFunction<T, R> = { readonly [JavaSAM.Function]: (value: T) => R };
+type JavaBiFunction<T, U, R> = { readonly [JavaSAM.BiFunction]: (first: T, second: U) => R };
+type JavaUnaryOperator<T> = { readonly [JavaSAM.UnaryOperator]: (value: T) => T };
+type JavaBinaryOperator<T> = { readonly [JavaSAM.BinaryOperator]: (first: T, second: T) => T };
+type JavaIntFunction<R> = { readonly [JavaSAM.IntFunction]: (value: int) => R };
+type JavaPredicate<T> = { readonly [JavaSAM.Predicate]: (value: T) => boolean };
+type JavaBiPredicate<T, U> = { readonly [JavaSAM.BiPredicate]: (first: T, second: U) => boolean };
+type JavaSupplier<R> = { readonly [JavaSAM.Supplier]: () => R };
+
+// Plain functions work only when Java calls them on the script's thread, such as synchronous collection calls and sequential streams.
+type JavaSyncRunnable = JavaRunnable | (() => void);
+type JavaSyncComparator<T> = JavaComparator<T> | ((first: T, second: T) => number);
+type JavaSyncConsumer<T> = JavaConsumer<T> | ((value: T) => void);
+type JavaSyncBiConsumer<T, U> = JavaBiConsumer<T, U> | ((first: T, second: U) => void);
+type JavaSyncFunction<T, R> = JavaFunction<T, R> | ((value: T) => R);
+type JavaSyncBiFunction<T, U, R> = JavaBiFunction<T, U, R> | ((first: T, second: U) => R);
+type JavaSyncUnaryOperator<T> = JavaUnaryOperator<T> | ((value: T) => T);
+type JavaSyncBinaryOperator<T> = JavaBinaryOperator<T> | ((first: T, second: T) => T);
+type JavaSyncIntFunction<R> = JavaIntFunction<R> | ((value: int) => R);
+type JavaSyncPredicate<T> = JavaPredicate<T> | ((value: T) => boolean);
+type JavaSyncBiPredicate<T, U> = JavaBiPredicate<T, U> | ((first: T, second: U) => boolean);
+type JavaSyncSupplier<R> = JavaSupplier<R> | (() => R);
 
 type JavaClassArg<T = any> = JavaClass<T> | { readonly class: JavaClass<T> };
 type JavaVarArgs<T> = T[] | [T[]];
