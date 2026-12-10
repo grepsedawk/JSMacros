@@ -37,6 +37,19 @@ The generated reference (HTML, TypeScript headers and Python stubs) is assembled
 
 These tasks generate the API from the selected profile's source and copy supporting files from `docs/web`, `docs/typescript` and `docs/python` into `build/<profile>/docs/`. With the default profile, the output is `build/26.4/docs/`. `createDist` copies those docs alongside the jars in `dist/<profile>/`.
 
+To package and check just the TypeScript headers:
+
+```sh
+npm ci --prefix docs/typescript
+./gradlew zipTypeScript packTypeScript -PmcProfile=26.4
+npm test --prefix docs/typescript -- ../../build/26.4/docs/typescript
+npm run test:package --prefix docs/typescript -- ../../build/26.4/docs/typescript
+```
+
+The zip is a standalone editor bundle. The `.tgz` is an npm-compatible, declarations-only package with `types` pointing at `index.d.ts`. Both land in `build/<profile>/distributions/`, named `jsmacros-typescript-<profile>-<version>`. `createDist` includes both archives. The checks exercise API calls and expected type errors for each profile; the Java compatibility declarations still require `skipLibCheck`.
+
+[Editor setup](/JSMacros/languages/editor-setup/) covers using the bundles. No npm registry publishing is configured.
+
 ## Building this site
 
 The site is Astro Starlight in `website/`. Its API pages use the generated HTML under `build/<profile>/docs/web/`. It picks the highest available profile, then the highest mod version folder within it. Point it somewhere else with `JSMACROS_API_DIR`.
@@ -57,4 +70,4 @@ JSMACROS_API_DIR=../build/26.4/docs/web npm run build
 
 ## Releases
 
-A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`, for example `v2.3.0`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, attaches one main jar per profile and one shared Python extension jar to the release, and publishes the main jars to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
+A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`, for example `v2.3.0`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, attaches one main jar and both TypeScript archives per profile plus one shared Python extension jar to the release, and publishes the main jars to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.

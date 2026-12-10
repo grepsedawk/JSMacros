@@ -12,6 +12,7 @@ type FluidId = string
 type BlockId = string
 type BlockTag = string
 type EntityId = string;
+type MobTag = string;
 type EntityTypeFromId<E> = EntityHelper;
 type EntityIdToTypeMap = { [id: string]: EntityHelper }
 type RecipeId = string

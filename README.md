@@ -64,7 +64,9 @@ See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/
 - **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
 - **Python** uses the `jsmacros-python-extension.jar` attached to releases. It's newer and less tested than the other two.
 
-The [editor setup page](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) has TypeScript typings and Python stubs for autocomplete.
+## Editor autocomplete
+
+[Download TypeScript headers](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) for JavaScript autocomplete or TypeScript scripts. The editor setup page covers VS Code, JetBrains editors and Neovim. New [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) include a zip and npm-compatible tarball for each Minecraft profile, generated from that release's API. Python stubs are available on the same setup page.
 
 ## Development
 

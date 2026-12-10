@@ -33,16 +33,31 @@ public abstract class AbstractParser {
         "java.lang.Double",    "double",
         "java.lang.Number",    "number"
     );
-    static final public Map<String, String> functionalInterfaces = Map.of(
-        "java.util.function.Consumer",    "MethodWrapper<$0>",
-        "java.util.function.BiConsumer",  "MethodWrapper<$0, $1>",
-        "java.util.function.Function",    "MethodWrapper<$0, any, $1>",
-        "java.util.function.BiFunction",  "MethodWrapper<$0, $1, $2>",
-        "java.util.function.Predicate",   "MethodWrapper<$0, any, boolean>",
-        "java.util.function.BiPredicate", "MethodWrapper<$0, $1, boolean>",
-        "java.util.function.Supplier",    "MethodWrapper<any, any, $0>",
-        "java.util.Comparator",           "MethodWrapper<$0, $0, int>",
-        "java.lang.Runnable",             "MethodWrapper"
+    static final public Map<String, String> functionalInterfaces = Map.ofEntries(
+        Map.entry("java.util.function.Consumer",       "JavaConsumer<$0>"),
+        Map.entry("java.util.function.BiConsumer",     "JavaBiConsumer<$0, $1>"),
+        Map.entry("java.util.function.Function",       "JavaFunction<$0, $1>"),
+        Map.entry("java.util.function.BiFunction",     "JavaBiFunction<$0, $1, $2>"),
+        Map.entry("java.util.function.Predicate",      "JavaPredicate<$0>"),
+        Map.entry("java.util.function.BiPredicate",    "JavaBiPredicate<$0, $1>"),
+        Map.entry("java.util.function.Supplier",       "JavaSupplier<$0>"),
+        Map.entry("java.util.function.UnaryOperator",  "JavaUnaryOperator<$0>"),
+        Map.entry("java.util.function.BinaryOperator", "JavaBinaryOperator<$0>"),
+        Map.entry("java.util.function.IntFunction",    "JavaIntFunction<$0>"),
+        Map.entry("java.util.Comparator",              "JavaComparator<$0>"),
+        Map.entry("java.lang.Runnable",                "JavaRunnable")
+    );
+    // Graal can only call plain JS functions on the script's thread: synchronous collection calls and sequential stream pipelines.
+    static final private Map<String, Set<String>> synchronousCallbacks = Map.of(
+        "java.lang.Iterable",      Set.of("forEach"),
+        "java.util.Iterator",      Set.of("forEachRemaining"),
+        "java.util.Spliterator",   Set.of("forEachRemaining", "tryAdvance"),
+        "java.util.Collection",    Set.of("removeIf", "toArray"),
+        "java.util.List",          Set.of("replaceAll", "sort"),
+        "java.util.Map",           Set.of("forEach", "compute", "computeIfAbsent", "computeIfPresent", "merge", "replaceAll"),
+        "java.util.Optional",      Set.of("ifPresent", "ifPresentOrElse", "filter", "map", "flatMap", "or", "orElseGet", "orElseThrow"),
+        "java.util.stream.Stream", Set.of("filter", "map", "flatMap", "mapMulti", "peek", "takeWhile", "dropWhile", "forEach",
+                "forEachOrdered", "toArray", "reduce", "collect", "sorted", "min", "max", "anyMatch", "allMatch", "noneMatch")
     );
 
     private static final Set<String> loggedTypes = new HashSet<>();
@@ -50,6 +65,8 @@ public abstract class AbstractParser {
     protected final TypeElement type;
     public boolean isPackage = true;
     private transient boolean returnsSelf = false;
+    private transient boolean rawCallbacks = false;
+    private transient List<String> callbackArguments = null;
 
     public static TypeElement objectElement;
     public static Set<ExecutableElement> objectMethods;
@@ -158,8 +175,26 @@ public abstract class AbstractParser {
     }
 
     public String genExecutable(ExecutableElement e, boolean isConstructor) {
+        MapContract contract = isConstructor ? null : mapContract(e);
+        if (contract == null && !isConstructor && isOptionalOrElse(e)) {
+            return genExecutable(e, false, null) + "\n" + genExecutable(e, false, new MapContract(true, Map.of(), Set.of(), null, Set.of(0)));
+        }
+        if (contract != null && contract.nonNullOverload() != null) {
+            return genExecutable(e, false, contract.nonNullOverload()) + "\n" + genExecutable(e, false, contract);
+        }
+        return genExecutable(e, isConstructor, contract);
+    }
+
+    private String genExecutable(ExecutableElement e, boolean isConstructor, MapContract contract) {
         final StringBuilder s = new StringBuilder();
         s.append(genComment(e));
+        boolean synchronous = !isConstructor && allowsRawCallbacks(e);
+        ExecutableType executableType = (ExecutableType) e.asType();
+        if (!isConstructor && !e.getModifiers().contains(Modifier.STATIC)
+                && Main.typeUtils.isSubtype(Main.typeUtils.erasure(type.asType()),
+                        Main.typeUtils.erasure(e.getEnclosingElement().asType()))) {
+            executableType = (ExecutableType) Main.typeUtils.asMemberOf((DeclaredType) type.asType(), e);
+        }
         if (!isConstructor && e.getModifiers().contains(Modifier.STATIC)) s.append("static ");
 
         // name
@@ -169,13 +204,14 @@ public abstract class AbstractParser {
         DocletReplaceTypeParams replace = e.getAnnotation(DocletReplaceTypeParams.class);
         if (replace != null) {
             if (!replace.value().isEmpty()) s.append("<").append(replace.value()).append(">");
-        } else {
-            List<? extends TypeParameterElement> typeParams = (isConstructor ? type : e).getTypeParameters();
+        } else if (!isConstructor) {
+            List<? extends TypeParameterElement> typeParams = e.getTypeParameters();
             if (!typeParams.isEmpty()) {
                 s.append("<");
-                for (TypeParameterElement param : typeParams) {
+                for (int i = 0; i < typeParams.size(); i++) {
+                    TypeParameterElement param = typeParams.get(i);
                     s.append(transformType(param));
-                    String ext = transformType(((TypeVariable) param.asType()).getUpperBound());
+                    String ext = transformType(executableType.getTypeVariables().get(i).getUpperBound());
                     if (!ext.equals("any")) {
                         s.append(" extends ").append(ext);
                     }
@@ -195,12 +231,14 @@ public abstract class AbstractParser {
             List<? extends VariableElement> params = e.getParameters();
             if (!params.isEmpty()) {
                 VariableElement restParam = e.isVarArgs() ? params.get(params.size() - 1) : null;
-                for (VariableElement param : params) {
+                for (int i = 0; i < params.size(); i++) {
+                    VariableElement param = params.get(i);
+                    TypeMirror parameterType = executableType.getParameterTypes().get(i);
                     String name = param.getSimpleName().toString();
                     if (restParam == param) {
                         s.append("...");
                         if (tsReservedWords.contains(name)) s.append("_");
-                        s.append(name).append(": ").append("JavaVarArgs<").append(transformType(param, true));
+                        s.append(name).append(": ").append("JavaVarArgs<").append(transformType(parameterType, true));
                         int sl2 = s.length() - "[]".length();
                         if (s.substring(sl2).equals("[]")) s.setLength(sl2);
                         else System.out.println("varargs type is not array?? " + type.getSimpleName() + "." + e.getSimpleName());
@@ -208,8 +246,14 @@ public abstract class AbstractParser {
                         s.append(">");
                     } else {
                         if (tsReservedWords.contains(name)) s.append("_");
-                        s.append(name).append(": ").append(transformType(param, true));
-                        if (isNullable(param)) s.append(" | null");
+                        rawCallbacks = synchronous;
+                        callbackArguments = contract == null ? null : contract.callbacks().get(i);
+                        String parameter = transformType(parameterType, true);
+                        rawCallbacks = false;
+                        callbackArguments = null;
+                        if (contract != null && contract.nonNullParameters().contains(i)) parameter = "NonNullable<" + parameter + ">";
+                        s.append(name).append(": ").append(parameter);
+                        if (isNullable(param) || contract != null && contract.nullableParameters().contains(i)) s.append(" | null");
                     }
                     s.append(", ");
                 }
@@ -228,14 +272,53 @@ public abstract class AbstractParser {
             } else if (returnsSelf && type.asType().equals(e.getReturnType())) {
                 s.append("this");
             } else {
-                s.append(transformType(e.getReturnType()));
-                if (isNullable(e)) s.append(" | null");
+                s.append(transformType(executableType.getReturnType()));
+                if (isNullable(e) || contract != null && contract.nullableReturn()) s.append(" | null");
             }
         }
 
         s.append(";");
 
         return s.toString();
+    }
+
+    private boolean allowsRawCallbacks(ExecutableElement e) {
+        if (e.getModifiers().contains(Modifier.STATIC)) return false;
+        if (!path.equals("java.util") && !path.equals("java.util.stream")) return false;
+        return synchronousCallbacks.entrySet().stream().anyMatch(entry -> entry.getValue().contains(e.getSimpleName().toString())
+                && isSubtypeOf(entry.getKey()));
+    }
+
+    private boolean isSubtypeOf(String qualifiedName) {
+        TypeElement owner = Main.elementUtils.getTypeElement(qualifiedName);
+        return owner != null && Main.typeUtils.isSubtype(Main.typeUtils.erasure(type.asType()), Main.typeUtils.erasure(owner.asType()));
+    }
+
+    private record MapContract(boolean nullableReturn, Map<Integer, List<String>> callbacks, Set<Integer> nonNullParameters,
+                               MapContract nonNullOverload, Set<Integer> nullableParameters) {
+        MapContract(boolean nullableReturn, Map<Integer, List<String>> callbacks, Set<Integer> nonNullParameters, MapContract nonNullOverload) {
+            this(nullableReturn, callbacks, nonNullParameters, nonNullOverload, Set.of());
+        }
+    }
+
+    private boolean isOptionalOrElse(ExecutableElement e) {
+        return type.getQualifiedName().contentEquals("java.util.Optional") && e.getSimpleName().contentEquals("orElse")
+                && e.getParameters().size() == 1;
+    }
+
+    private MapContract mapContract(ExecutableElement e) {
+        if (e.getModifiers().contains(Modifier.STATIC) || !path.startsWith("java.util") || !isSubtypeOf("java.util.Map")) return null;
+        TypeKind returnKind = e.getReturnType().getKind();
+        if (returnKind != TypeKind.TYPEVAR && returnKind != TypeKind.DECLARED) return null;
+        return switch (e.getSimpleName() + "/" + e.getParameters().size()) {
+            case "get/1", "put/2", "remove/1", "putIfAbsent/2", "replace/2" -> new MapContract(true, Map.of(), Set.of(), null);
+            case "compute/2" -> new MapContract(true, Map.of(1, List.of("%s", "%s | null", "%s | null")), Set.of(), null);
+            case "computeIfAbsent/2" -> new MapContract(true, Map.of(1, List.of("%s", "%s | null")), Set.of(),
+                    new MapContract(false, Map.of(1, List.of("%s", "NonNullable<%s>")), Set.of(), null));
+            case "computeIfPresent/2" -> new MapContract(true, Map.of(1, List.of("%s", "NonNullable<%s>", "%s | null")), Set.of(), null);
+            case "merge/3" -> new MapContract(true, Map.of(2, List.of("NonNullable<%s>", "NonNullable<%s>", "%s | null")), Set.of(1), null);
+            default -> null;
+        };
     }
 
     public String transformType(Element elem) {
@@ -261,6 +344,10 @@ public abstract class AbstractParser {
     }
 
     public String transformType(TypeMirror type, boolean isParamType, boolean isExtends) {
+        return transformType(type, isParamType, isExtends, false);
+    }
+
+    private String transformType(TypeMirror type, boolean isParamType, boolean isExtends, boolean nativeFunctionalTypes) {
         switch (type.getKind()) {
             case BOOLEAN -> {
                 return "boolean";
@@ -290,11 +377,15 @@ public abstract class AbstractParser {
                 return "void";
             }
             case DECLARED -> {
+                boolean synchronousCallback = rawCallbacks;
+                List<String> formats = callbackArguments;
+                rawCallbacks = false;
+                callbackArguments = null;
                 final Element typeElement = ((DeclaredType) type).asElement();
                 StringBuilder rawType = new StringBuilder(typeElement.getSimpleName().toString());
                 Element enclosing = typeElement.getEnclosingElement();
                 // full class name
-                while (enclosing.getKind() == ElementKind.CLASS || enclosing.getKind() == ElementKind.INTERFACE) {
+                while (enclosing instanceof TypeElement) {
                     rawType.insert(0, enclosing.getSimpleName().toString() + "$");
                     enclosing = enclosing.getEnclosingElement();
                 }
@@ -323,14 +414,24 @@ public abstract class AbstractParser {
 
                 // type params
                 List<? extends TypeMirror> params = ((DeclaredType) type).getTypeArguments();
-                if (isParamType && functionalInterfaces.containsKey(rawType.toString())) {
-                    // convert to MethodWrapper
+                if (isParamType && !nativeFunctionalTypes && functionalInterfaces.containsKey(rawType.toString())) {
                     String res = functionalInterfaces.get(rawType.toString());
-                    if (!params.isEmpty()) {
-                        int size = params.size();
-                        for (int i = 0; i < size; i++) {
-                            res = res.replace("$" + i, transformType(params.get(i), true, false));
+                    if (synchronousCallback) res = res.replaceFirst("^Java", "JavaSync");
+                    int size = ((TypeElement) typeElement).getTypeParameters().size();
+                    for (int i = 0; i < size; i++) {
+                        String argument = "any";
+                        if (!params.isEmpty()) {
+                            TypeMirror param = params.get(i);
+                            if (param.getKind() == TypeKind.WILDCARD) {
+                                TypeMirror bound = ((WildcardType) param).getExtendsBound();
+                                if (bound == null) bound = ((WildcardType) param).getSuperBound();
+                                if (bound != null) param = bound;
+                            }
+                            // Java receives callback results through erased generics, so it needs real Java arrays.
+                            argument = transformType(param, param.getKind() != TypeKind.ARRAY, false, true);
                         }
+                        if (formats != null) argument = formats.get(i).replace("%s", argument);
+                        res = res.replace("$" + i, argument);
                     }
                     return res;
                 }
@@ -338,18 +439,18 @@ public abstract class AbstractParser {
                 if (!params.isEmpty()) {
                     rawType.append("<");
                     for (TypeMirror param : params) {
-                        rawType.append(transformType(param, isParamType, isExtends)).append(", ");
+                        rawType.append(transformType(param, isParamType, false, nativeFunctionalTypes)).append(", ");
                     }
                     rawType.setLength(rawType.length() - 2);
                     rawType.append(">");
+                } else if (typeElement instanceof TypeElement declared && !declared.getTypeParameters().isEmpty()) {
+                    rawType.append("<").append(String.join(", ", Collections.nCopies(declared.getTypeParameters().size(), "any"))).append(">");
                 }
 
                 String res = rawType.toString();
 
-                // comment out minecraft types because it's obfuscated
-                // + including minecraft types will make the file large asf
-                // + don't even know how to get obfuscated names in doclet environment
-                if (res.startsWith("net.minecraft.")) {
+                // Raw Minecraft and JOML classes are outside the generated API surface.
+                if (res.startsWith("net.minecraft.") || res.startsWith("org.joml.")) {
                     return "/* " + res.replaceAll("/\\* ", "").replaceAll(" \\*/(?: any)?", "") + " */ any";
                 }
 
@@ -395,18 +496,18 @@ public abstract class AbstractParser {
                 return ((TypeVariable) type).asElement().getSimpleName().toString();
             }
             case ARRAY -> {
-                String component = transformType(((ArrayType) type).getComponentType(), isParamType, isExtends);
+                String component = transformType(((ArrayType) type).getComponentType(), isParamType, isExtends, nativeFunctionalTypes);
                 return isParamType ? component + "[]" : "JavaArray<" + component + ">";
             }
             case WILDCARD -> {
                 TypeMirror bound = ((WildcardType) type).getExtendsBound();
                 if (bound == null) bound = ((WildcardType) type).getSuperBound();
-                return bound == null ? "any" : transformType(bound, isParamType, isExtends);
+                return bound == null ? "any" : transformType(bound, isParamType, isExtends, nativeFunctionalTypes);
             }
             case INTERSECTION -> {
                 StringBuilder s = new StringBuilder("(");
                 for (TypeMirror t : ((IntersectionType) type).getBounds()) {
-                    s.append(transformType(t, isParamType, isExtends)).append(" & ");
+                    s.append(transformType(t, isParamType, isExtends, nativeFunctionalTypes)).append(" & ");
                 }
                 s.setLength(s.length() - " & ".length());
                 s.append(")");
@@ -415,7 +516,7 @@ public abstract class AbstractParser {
             case UNION -> {
                 StringBuilder s = new StringBuilder("(");
                 for (TypeMirror t : ((UnionType) type).getAlternatives()) {
-                    s.append(transformType(t, isParamType, isExtends)).append(" | ");
+                    s.append(transformType(t, isParamType, isExtends, nativeFunctionalTypes)).append(" | ");
                 }
                 s.setLength(s.length() - " | ".length());
                 s.append(")");

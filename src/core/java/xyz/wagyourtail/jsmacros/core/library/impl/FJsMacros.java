@@ -886,7 +886,7 @@ public class FJsMacros extends PerExecLibrary {
      * @since 1.9.0
      */
     @DocletReplaceTypeParams("E extends keyof Events")
-    @DocletReplaceParams("event: Events.BaseEvent, type: E")
+    @DocletReplaceParams("event: Events.BaseEvent | null, type: E")
     @DocletReplaceReturn("asserts event is Events[E]")
     public void assertEvent(BaseEvent event, String type) {
         if (event == null) throw new AssertionError("event is null!");

@@ -1,0 +1,13 @@
+{
+  "name": "jsmacros-types-checks",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/check.mjs",
+    "test:package": "node ../../scripts/check-typescript-package.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "typescript6": "npm:typescript@6.0.3"
+  }
+}

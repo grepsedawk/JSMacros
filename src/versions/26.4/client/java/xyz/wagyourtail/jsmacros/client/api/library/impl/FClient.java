@@ -370,7 +370,7 @@ public class FClient extends PerExecLibrary {
      * @throws UnknownHostException
      * @since 1.6.5
      */
-    @DocletReplaceParams("ip: string, callback: MethodWrapper<ServerInfoHelper | null, java.io.IOException | null>")
+    @DocletReplaceParams("ip: string, callback: MethodWrapper<ServerInfoHelper | null, Packages.java.io.IOException | null>")
     public void pingAsync(String ip, MethodWrapper<ServerInfoHelper, IOException, Object, ?> callback) {
         CompletableFuture.runAsync(() -> {
             ServerData info = new ServerData("", ip, ServerData.Type.OTHER);

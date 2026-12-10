@@ -340,15 +340,78 @@ val copyPyDoc by tasks.registering(Copy::class) {
     into(File(rootProject.layout.buildDirectory.get().asFile, "docs/python"))
 }
 
-val generateTSDoc = docTask("generateTSDoc", "Generates the typescript documentation for the project", "tsdoclet", "typescript/headers/")
+val generateTSDoc = docTask("generateTSDoc", "Generates the TypeScript declarations for the project", "tsdoclet", "typescript-generated/") {
+    setDestinationDir(layout.buildDirectory.dir("typescript-generated").get().asFile)
+    (options as CoreJavadocOptions).addStringOption("v", project.version.toString())
+}
 
-val copyTSDoc by tasks.registering(Copy::class) {
+val generateTypeScriptMetadata by tasks.registering {
     group = "documentation"
-    description = "Copies the typescript files to the build folder"
-    dependsOn(generateTSDoc)
+    description = "Generates the TypeScript package entry point and version metadata"
+    val output = layout.buildDirectory.dir("typescript-package")
+    inputs.property("version", project.version.toString())
+    inputs.property("profile", mcProfile)
+    inputs.property("minecraftVersions", supportedMinecraftVersions)
+    outputs.dir(output)
 
-    from(File(rootProject.rootDir, "docs/typescript"))
-    into(File(rootProject.layout.buildDirectory.get().asFile, "docs/typescript"))
+    doLast {
+        val directory = output.get().asFile.apply { mkdirs() }
+        val headers = listOf("Graal.d.ts", "Minecraft.d.ts", "McIdsAndEnums.d.ts", "WorldScannerBuilder.d.ts", "JsMacros-${project.version}.d.ts")
+        directory.resolve("index.d.ts").writeText(
+            "// SPDX-License-Identifier: MIT\n" + headers.joinToString("\n", postfix = "\n") {
+                "/// <reference path=\"./headers/$it\" />"
+            }
+        )
+        val metadata = mapOf(
+            "name" to "@jsmacros-reloaded/types",
+            "version" to project.version.toString(),
+            "description" to "TypeScript declarations for JsMacros on Minecraft $mcProfile",
+            "types" to "./index.d.ts",
+            "files" to listOf("index.d.ts", "headers/*.d.ts", "README.md", "LICENSE", "LICENSE-MIT"),
+            "license" to "MPL-2.0 AND MIT",
+            "repository" to mapOf("type" to "git", "url" to "https://github.com/grepsedawk/JSMacros.git"),
+            "homepage" to "https://grepsedawk.github.io/JSMacros/languages/editor-setup/",
+            "jsmacros" to mapOf("profile" to mcProfile, "minecraftVersions" to supportedMinecraftVersions)
+        )
+        directory.resolve("package.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)) + "\n")
+    }
+}
+
+val copyTSDoc by tasks.registering(Sync::class) {
+    group = "documentation"
+    description = "Assembles the TypeScript editor bundle"
+    from(generateTSDoc) {
+        include("JsMacros-${project.version}.d.ts")
+        into("headers")
+    }
+    from(generateTypeScriptMetadata)
+    from("docs/typescript") {
+        include("headers/*.d.ts", "README.md", "LICENSE-MIT")
+        exclude("headers/Structure.d.ts")
+    }
+    from("LICENSE")
+    into(layout.buildDirectory.dir("docs/typescript"))
+}
+
+val zipTypeScript by tasks.registering(Zip::class) {
+    group = "distribution"
+    description = "Packages version-matched TypeScript headers for editors"
+    from(copyTSDoc)
+    archiveFileName.set("jsmacros-typescript-$mcProfile-${project.version}.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
+val packTypeScript by tasks.registering(Tar::class) {
+    group = "distribution"
+    description = "Packages the TypeScript declarations for installation with npm"
+    from(copyTSDoc) { into("package") }
+    compression = Compression.GZIP
+    archiveFileName.set("jsmacros-typescript-$mcProfile-${project.version}.tgz")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
 }
 
 val generateWebDoc = docTask("generateWebDoc", "Generates the web documentation for the project", "webdoclet", "web/") {
@@ -377,6 +440,8 @@ val createDist by tasks.registering(Sync::class) {
     dependsOn(copyPyDoc, copyTSDoc, copyWebDoc)
 
     from(File(rootProject.layout.buildDirectory.get().asFile, "docs"))
+    from(zipTypeScript.flatMap { it.archiveFile })
+    from(packTypeScript.flatMap { it.archiveFile })
     from(remapFabricJar.archiveFile)
     from(project(":extension:graal:python").tasks.jar.get().outputs)
     into(File(rootProject.rootDir, "dist/$mcProfile"))
@@ -437,6 +502,32 @@ val checkProfileArtifacts by tasks.registering {
             .get().archiveFile.get().asFile
         check(file("dist/$mcProfile/${pythonArtifact.name}").isFile) {
             "Missing Python extension artifact: dist/$mcProfile/${pythonArtifact.name}"
+        }
+        for (archive in listOf(zipTypeScript.get(), packTypeScript.get())) {
+            val built = archive.archiveFile.get().asFile
+            val distributed = file("dist/$mcProfile/${built.name}")
+            check(distributed.isFile && distributed.readBytes().contentEquals(built.readBytes())) {
+                "Missing or stale TypeScript archive: ${distributed.path}"
+            }
+        }
+        ZipFile(zipTypeScript.get().archiveFile.get().asFile).use { bundle ->
+            val entries = bundle.entries().asSequence().map { it.name }.toSet()
+            val expectedHeaders = setOf("Graal.d.ts", "Minecraft.d.ts", "McIdsAndEnums.d.ts", "WorldScannerBuilder.d.ts", "JsMacros-${project.version}.d.ts")
+                .map { "headers/$it" }.toSet()
+            check(entries.filter { it.startsWith("headers/") && it.endsWith(".d.ts") }.toSet() == expectedHeaders) {
+                "TypeScript bundle contains missing or stale declarations."
+            }
+            fun read(name: String) = bundle.getInputStream(bundle.getEntry(name)).bufferedReader().use { it.readText() }
+            val metadata = JsonSlurper().parseText(read("package.json")) as Map<*, *>
+            check(metadata["version"] == project.version.toString() && metadata["types"] == "./index.d.ts") {
+                "TypeScript package metadata does not match the build."
+            }
+            val compatibility = metadata["jsmacros"] as Map<*, *>
+            check(compatibility["profile"] == mcProfile && compatibility["minecraftVersions"] == supportedMinecraftVersions) {
+                "TypeScript package metadata has the wrong Minecraft versions."
+            }
+            val references = Regex("path=\"\\./([^\"]+)\"").findAll(read("index.d.ts")).map { it.groupValues[1] }.toSet()
+            check(references == expectedHeaders) { "TypeScript entry point does not reference every declaration. current=$references" }
         }
 
         ZipFile(artifact).use { jar ->

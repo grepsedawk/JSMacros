@@ -63,6 +63,15 @@ jobs:
         with:
           cache-overwrite-existing: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: docs/typescript/package-lock.json
+
+      - name: Install TypeScript checker
+        run: npm ci --prefix docs/typescript
+
       - name: Test and package
         run: |
           ./gradlew check createDist checkProfileArtifacts \
@@ -70,12 +79,20 @@ jobs:
             -Pchannel="$CHANNEL" \
             -Pmod_version="$MOD_VERSION"
 
+      - name: Check TypeScript declarations and examples
+        run: |
+          npm test --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+          npm run test:package --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+
       - name: Upload profile artifacts
         uses: actions/upload-artifact@v4
         with:
           name: jars-${{ matrix.profile }}
           if-no-files-found: error
-          path: dist/${{ matrix.profile }}/*.jar
+          path: |
+            dist/${{ matrix.profile }}/*.jar
+            dist/${{ matrix.profile }}/*.zip
+            dist/${{ matrix.profile }}/*.tgz
 
   upload-release-assets:
     name: Upload release assets
@@ -90,7 +107,7 @@ jobs:
           pattern: jars-*
           path: release-artifacts
 
-      - name: Collect main jars and one Python extension jar
+      - name: Collect jars and TypeScript packages
         shell: bash
         env:
           V: ${{ needs.version.outputs.mod_version }}
@@ -107,7 +124,13 @@ jobs:
               echo "::error::Expected one main jar and one Python extension jar for $PROFILE, found ${#MAIN[@]} and ${#PYTHON[@]}"
               exit 1
             fi
-            cp "${MAIN[0]}" release-assets/
+            TYPES_ZIP="${DIR}jsmacros-typescript-$PROFILE-$V.zip"
+            TYPES_TGZ="${DIR}jsmacros-typescript-$PROFILE-$V.tgz"
+            if [ ! -f "$TYPES_ZIP" ] || [ ! -f "$TYPES_TGZ" ]; then
+              echo "::error::Expected TypeScript zip and tarball for $PROFILE"
+              exit 1
+            fi
+            cp "${MAIN[0]}" "$TYPES_ZIP" "$TYPES_TGZ" release-assets/
             PYTHON_JARS+=("${PYTHON[0]}")
           done
 
@@ -119,13 +142,13 @@ jobs:
 
           ls -1 release-assets
 
-      - name: Upload jars to the GitHub release
+      - name: Upload jars and TypeScript packages to the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
         shell: bash
-        run: gh release upload "$TAG" release-assets/*.jar --clobber
+        run: gh release upload "$TAG" release-assets/*.jar release-assets/*.zip release-assets/*.tgz --clobber
 
   publish-modrinth:
     name: Publish Minecraft ${{ matrix.profile }} to Modrinth

@@ -36,26 +36,48 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Generate API docs, typings and stubs
-        run: ./gradlew copyWebDoc copyTSDoc copyPyDoc
-
-      # Output lands in build/<mcProfile>/docs, and the default profile changes with each Minecraft port.
-      - name: Package editor downloads
-        run: |
-          shopt -s nullglob
-          dirs=("$GITHUB_WORKSPACE"/build/*/docs)
-          if [ "${#dirs[@]}" -ne 1 ]; then echo "Expected one build/<profile>/docs, found ${#dirs[@]}" >&2; exit 1; fi
-          docs_dir=${dirs[0]}
-          echo "JSMACROS_API_DIR=$docs_dir/web" >> "$GITHUB_ENV"
-          mkdir -p website/public/downloads
-          (cd "$docs_dir/typescript" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-typescript.zip" .)
-          (cd "$docs_dir/python" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-python-stubs.zip" .)
-
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: website/package-lock.json
+          cache-dependency-path: |
+            website/package-lock.json
+            docs/typescript/package-lock.json
+
+      - name: Install TypeScript checker
+        run: npm ci --prefix docs/typescript
+
+      - name: Generate API docs and Python stubs
+        run: ./gradlew copyWebDoc copyPyDoc
+
+      - name: Build and check editor downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          web_dirs=("$GITHUB_WORKSPACE"/build/*/docs/web)
+          if [ "${#web_dirs[@]}" -ne 1 ]; then echo "Expected one generated web reference" >&2; exit 1; fi
+          docs_dir=${web_dirs[0]%/web}
+          default_profile=${docs_dir%/docs}
+          default_profile=${default_profile##*/}
+          echo "JSMACROS_API_DIR=$docs_dir/web" >> "$GITHUB_ENV"
+          mkdir -p website/public/downloads
+          for profile_file in versions/*.properties; do
+            profile=${profile_file#versions/}
+            profile=${profile%.properties}
+            ./gradlew zipTypeScript packTypeScript -PmcProfile="$profile" -Pchannel=dev -Pbuild_sha="${GITHUB_SHA::7}"
+            npm test --prefix docs/typescript -- "../../build/$profile/docs/typescript"
+            npm run test:package --prefix docs/typescript -- "../../build/$profile/docs/typescript"
+            for extension in zip tgz; do
+              files=(build/"$profile"/distributions/jsmacros-typescript-"$profile"-*."$extension")
+              if [ "${#files[@]}" -ne 1 ]; then echo "Expected one TypeScript $extension for $profile" >&2; exit 1; fi
+              cp "${files[0]}" "website/public/downloads/jsmacros-typescript-$profile.$extension"
+            done
+          done
+          for extension in zip tgz; do
+            cp "website/public/downloads/jsmacros-typescript-$default_profile.$extension" "website/public/downloads/jsmacros-typescript.$extension"
+          done
+          (cd "$docs_dir/python" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-python-stubs.zip" .)
 
       - name: Build site
         working-directory: website

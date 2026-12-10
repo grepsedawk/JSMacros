@@ -5,6 +5,9 @@ import xyz.wagyourtail.StringHelpers;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Name;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
+import java.util.regex.Pattern;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.HashSet;
@@ -54,9 +57,45 @@ public class EventParser extends AbstractParser {
             methods.removeAll(ent.getValue());
         }
 
-        StringBuilder s = new StringBuilder("interface ").append(name).append(" extends BaseEvent");
+        StringBuilder fieldDeclarations = new StringBuilder();
+        for (Element field : fields) {
+            if (shouldIgnore(field)) continue;
+            var collisions = methods.stream().filter(method -> !shouldIgnore(method)
+                    && method.getSimpleName().equals(field.getSimpleName())).toList();
+            String declaration = genField(field);
+            // Graal reads the field but invokes the method when both share a name.
+            if (!collisions.isEmpty()) {
+                String fieldName = field.getSimpleName().toString();
+                int nameStart = declaration.lastIndexOf(fieldName + ": ");
+                int typeStart = nameStart + fieldName.length() + 2;
+                String fieldType = declaration.substring(typeStart, declaration.length() - 1);
+                boolean writable = !field.getModifiers().contains(Modifier.FINAL);
+                fieldDeclarations.append(declaration, 0, writable ? nameStart : typeStart);
+                if (writable) fieldDeclarations.append("get ").append(fieldName).append("(): ");
+                fieldDeclarations.append("(").append(fieldType).append(") & {\n");
+                for (Element method : collisions) {
+                    fieldDeclarations.append(StringHelpers.tabIn(genMethod((ExecutableElement) method)
+                            .replaceFirst("(?m)^" + Pattern.quote(fieldName) + "(?=[<(])", ""))).append("\n");
+                }
+                fieldDeclarations.append("};\n");
+                if (writable) fieldDeclarations.append("set ").append(fieldName).append("(value: ").append(fieldType).append(");\n");
+                methods.removeAll(collisions);
+            } else {
+                fieldDeclarations.append(declaration).append("\n");
+            }
+        }
+        StringBuilder s = new StringBuilder("interface ").append(name);
+        if (!type.getTypeParameters().isEmpty()) {
+            s.append("<");
+            for (var parameter : type.getTypeParameters()) {
+                s.append(parameter.getSimpleName()).append(" = any, ");
+            }
+            s.setLength(s.length() - 2);
+            s.append(">");
+        }
+        s.append(" extends BaseEvent");
         if (cancellable) s.append(", Cancellable");
-        s.append(" {\n").append(StringHelpers.tabIn(genFields(fields)));
+        s.append(" {\n").append(StringHelpers.tabIn(fieldDeclarations.toString()));
         String m = genMethods(methods);
         if (!m.isEmpty()) s.append("\n").append(StringHelpers.tabIn(m)).append("\n");
         s.append("}");

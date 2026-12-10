@@ -1,20 +1,20 @@
 {
   "compilerOptions": {
     "module": "CommonJS",
-    "removeComments": false,
+    "moduleDetection": "legacy",
     "target": "ES2022",
     "lib": ["ES2022"],
     "outDir": "./build",
+    "strict": true,
+    "allowJs": true,
+    "checkJs": true,
     "skipLibCheck": true,
-    "typeRoots": []
+    "types": []
   },
   "include": [
+    "index.d.ts",
     "scripts/**/*.ts",
-    "headers/*.d.ts"
+    "scripts/**/*.js"
   ],
-  "exclude": [
-    "build/*"
-  ],
-  "outDir": "./build",
-  "skipLibCheck": true
+  "exclude": ["build", "node_modules", "tests"]
 }
