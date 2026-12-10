@@ -21,6 +21,8 @@ A [Draw2D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw
 
 Colors are `0xRRGGBB` numbers. Each `add*` returns the element, so you can keep it and change it later with setters like `setText`, `setColor` or `moveTo`. There are matching `remove*` calls on the layer, and `setVisible(false)` hides the whole layer without unregistering it.
 
+`addText` and `setText` measure the text on the Minecraft thread, so the width is ready when the call returns. Like `Client.waitTick`, the wait lets your script's other callbacks run in the meantime. Text builders measure the same way, so the same applies to them. If your script is in a [joined event](/JSMacros/guides/threads-and-ticks/#joined-events-and-the-waittick-error), release the event lock before calling any of these. Otherwise the call throws because Minecraft is waiting for your script. Measuring also throws in one script's callback when another script calls that callback directly, for example through a function shared in `GlobalVars`. A `JsMacros.runScript` completion callback can measure, since the finished script no longer needs its turn. A `JsMacros.waitForEvent` filter or `runBeforeWaiting` callback can't: the thread that fired the event waits for it, and that may be the Minecraft thread.
+
 Build the elements in `setOnInit`, since `register()` clears the layer before calling that function. A small HUD readout, like so:
 
 <Tabs syncKey="lang">

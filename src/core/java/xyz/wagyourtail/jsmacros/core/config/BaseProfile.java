@@ -13,9 +13,14 @@ import xyz.wagyourtail.jsmacros.core.language.EventContainer;
 import xyz.wagyourtail.jsmacros.core.library.impl.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * @author Wagyourtail
@@ -24,7 +29,11 @@ import java.util.Set;
 public abstract class BaseProfile {
     public final Core<?, ?> runner;
     public final Logger LOGGER;
-    public final Set<Thread> joinedThreadStack = new HashSet<>();
+    public final Set<Thread> joinedThreadStack = Collections.synchronizedSet(new HashSet<>());
+    // Joined waits that marked each thread, guarded by joinedThreadStack.
+    private final Map<Thread, Integer> joinedWaits = new HashMap<>();
+    // The thread delivering the event waits while a waitForEvent filter or runBeforeWaiting callback runs.
+    public final Set<Thread> eventWaitCallbackThreads = ConcurrentHashMap.newKeySet();
 
     public String profileName;
 
@@ -146,15 +155,59 @@ public abstract class BaseProfile {
         if (t == null) {
             return;
         }
-        try {
-            if (joinedMain) {
-                joinedThreadStack.add(t.getLockThread());
-                EventLockWatchdog.startWatchdog(t, macroListener, runner.config.getOptions(CoreConfigV2.class).maxLockTime);
-            }
-            t.awaitLock(() -> joinedThreadStack.remove(t.getLockThread()));
-        } catch (InterruptedException ignored) {
-            joinedThreadStack.remove(t.getLockThread());
+        if (joinedMain) {
+            EventLockWatchdog.startWatchdog(t, macroListener, runner.config.getOptions(CoreConfigV2.class).maxLockTime);
         }
+        try {
+            awaitEventLock(t, joinedMain);
+        } catch (InterruptedException ignored) {
+        }
+    }
+
+    /**
+     * Waits until {@code lock} is released. If {@code joined}, the lock thread counts as joined to main until then.
+     *
+     * @throws InterruptedException if this thread is interrupted first, after the joined mark is removed
+     */
+    public void awaitEventLock(EventContainer<?> lock, boolean joined) throws InterruptedException {
+        synchronized (lock) {
+            if (!lock.isLocked()) {
+                return;
+            }
+            Runnable unmark = joined && lock.getLockThread() != null ? markJoined(lock.getLockThread()) : () -> {};
+            try {
+                lock.awaitLock(unmark);
+                while (lock.isLocked()) {
+                    lock.wait();
+                }
+            } finally {
+                if (lock.isLocked()) {
+                    unmark.run();
+                }
+            }
+        }
+    }
+
+    private Runnable markJoined(Thread thread) {
+        synchronized (joinedThreadStack) {
+            if (!joinedThreadStack.add(thread) && !joinedWaits.containsKey(thread)) {
+                // Marked outside this registry, so its owner decides when it ends.
+                return () -> {};
+            }
+            joinedWaits.merge(thread, 1, Integer::sum);
+        }
+        AtomicBoolean marked = new AtomicBoolean(true);
+        return () -> {
+            if (!marked.getAndSet(false)) {
+                return;
+            }
+            synchronized (joinedThreadStack) {
+                if (joinedWaits.merge(thread, -1, Integer::sum) == 0) {
+                    joinedWaits.remove(thread);
+                    joinedThreadStack.remove(thread);
+                }
+            }
+        };
     }
 
     public void init(String defaultProfile) {

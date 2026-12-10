@@ -75,7 +75,6 @@ public class EventContainer<T extends BaseScriptContext<?>> {
      */
     public synchronized void releaseLock() {
         locked = false;
-        ctx.runner.profile.joinedThreadStack.remove(lockThread);
         for (Runnable runnable : then) {
             try {
                 runnable.run();
