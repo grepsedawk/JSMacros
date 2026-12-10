@@ -235,16 +235,12 @@ public class FWrapper extends PerExecLanguageLibrary<Context, GraalScriptContext
 
                 ctx.getContext().enter();
                 try {
-                    if (await && runner.profile.checkJoinedThreadStack()) {
-                        runner.profile.joinedThreadStack.add(Thread.currentThread());
-                    }
                     return (R2) fn.execute(args).as(Object.class);
                 } catch (Throwable ex) {
                     throw new RuntimeException(ex);
                 } finally {
                     ctx.getContext().leave();
                     ctx.releaseBoundEventIfPresent(Thread.currentThread());
-                    runner.profile.joinedThreadStack.remove(Thread.currentThread());
                 }
             } catch (InterruptedException e) {
                 e.printStackTrace();

@@ -40,6 +40,12 @@ public class GraalScriptContext extends BaseScriptContext<Context> {
     }
 
     @Override
+    public boolean isActiveThread(Thread thread) {
+        WrappedThread current = tasks.peek();
+        return current != null && current.thread == thread;
+    }
+
+    @Override
     public void wrapSleep(SleepRunnable sleep) throws InterruptedException {
         wrapSleep(0, sleep);
     }

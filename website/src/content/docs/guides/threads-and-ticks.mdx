@@ -74,6 +74,7 @@ A script bound to an event normally runs next to the game. If you turn on **join
 - `Client.waitTick`
 - `Client.runOnMainThread`, when you aren't already on the main thread
 - `Client.ping`
+- Draw2D `addText` and `setText`, and text builder widths (see [rendering](/JSMacros/guides/rendering/))
 
 The error reads "Attempted to wait on a thread that is currently joined to main!". The cause is circular waiting: the game waits for your script, and your script waits for the game's next tick. `Time.sleep` doesn't check, but it would still hold the game for the whole time, and the watchdog ends the script once it exceeds the max joined lock time (500 ms by default).
 

@@ -30,6 +30,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 
 /**
  * Functions that interact directly with JsMacros or Events.
@@ -762,35 +763,57 @@ public class FJsMacros extends PerExecLibrary {
             runner.eventRegistry.addListener(event, listener);
             ctx.eventListeners.put(listener, event);
 
-            // run before, this is a thread-safety thing to prevent "interrupts" from going in between this and things like deferCurrentTask
-            // it is thread safe because we already registered the listener so we won't miss any events
-            if (runBeforeWaiting != null) {
-                runBeforeWaiting.run();
-            }
+            try {
+                // run before, this is a thread-safety thing to prevent "interrupts" from going in between this and things like deferCurrentTask
+                // it is thread safe because we already registered the listener so we won't miss any events
+                if (runBeforeWaiting != null) {
+                    inEventWaitCallback(() -> {
+                        runBeforeWaiting.run();
+                        return null;
+                    });
+                }
 
-            // make sure the current context isn't still locked.
-            ctx.releaseBoundEventIfPresent(th);
+                // make sure the current context isn't still locked.
+                ctx.releaseBoundEventIfPresent(th);
 
-            // set the new EventContainer's lock
-            ctxCont[0].setLockThread(th);
+                // set the new EventContainer's lock
+                ctxCont[0].setLockThread(th);
 
-            // waits for event
-            while (!done[0]) {
-                lock.acquire();
-                try {
-                    // check the filter
-                    done[0] = filter == null || filter.test(ev[0]);
-                } catch (Throwable ex) {
+                // waits for event
+                while (!done[0]) {
+                    lock.acquire();
+                    try {
+                        // check the filter
+                        done[0] = filter == null || inEventWaitCallback(() -> filter.test(ev[0]));
+                    } catch (Throwable ex) {
+                        throw new RuntimeException("Error thrown in filter", ex);
+                    } finally {
+                        lock2.release();
+                    }
+                }
+            } finally {
+                if (!done[0]) {
                     runner.eventRegistry.removeListener(event, listener);
-                    throw new RuntimeException("Error thrown in filter", ex);
-                } finally {
-                    lock2.release();
+                    // Deliveries that read the listener before its removal still wait for a filter result.
+                    lock2.release(Integer.MAX_VALUE - lock2.availablePermits());
                 }
             }
 
         });
         // returns new context and event value to the user so they can release joined stuff early
         return new EventAndContext<>(ev[0], ctxCont[0]);
+    }
+
+    private <R> R inEventWaitCallback(Supplier<R> callback) {
+        Thread thread = Thread.currentThread();
+        boolean marked = runner.profile.eventWaitCallbackThreads.add(thread);
+        try {
+            return callback.get();
+        } finally {
+            if (marked) {
+                runner.profile.eventWaitCallbackThreads.remove(thread);
+            }
+        }
     }
 
     /**

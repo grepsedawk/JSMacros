@@ -173,6 +173,14 @@ public abstract class BaseScriptContext<T> {
     }
 
     /**
+     * Whether {@code thread} holds this context's turn to run script code, so {@link #wrapSleep} can yield it.
+     * Must not lock this context, which {@link #closeContext} holds through language teardown.
+     */
+    public boolean isActiveThread(Thread thread) {
+        return threads.contains(thread);
+    }
+
+    /**
      * @param t
      * @since 1.5.0
      */

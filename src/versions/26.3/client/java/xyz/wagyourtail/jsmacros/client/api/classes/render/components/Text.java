@@ -15,10 +15,10 @@ import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 import xyz.wagyourtail.doclet.DocletIgnore;
-import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
 import xyz.wagyourtail.jsmacros.client.api.classes.TextBuilder;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IDraw2D;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
+import xyz.wagyourtail.jsmacros.client.util.ClientTextWidth;
 import xyz.wagyourtail.jsmacros.client.util.ColorUtil;
 
 import java.nio.FloatBuffer;
@@ -53,11 +53,10 @@ public class Text implements RenderElement, Alignable<Text> {
     }
 
     public Text(TextHelper text, int x, int y, int color, int zIndex, boolean shadow, double scale, float rotation) {
-        this.text = text.getRaw();
+        updateText(text.getRaw());
         this.x = x;
         this.y = y;
         setColor(color);
-        updateWidth();
         this.shadow = shadow;
         this.scale = scale;
         this.rotation = Mth.wrapDegrees(rotation);
@@ -118,8 +117,7 @@ public class Text implements RenderElement, Alignable<Text> {
      * @since 1.0.5
      */
     public Text setText(String text) {
-        this.text = net.minecraft.network.chat.Component.literal(text);
-        updateWidth();
+        updateText(net.minecraft.network.chat.Component.literal(text));
         return this;
     }
 
@@ -129,8 +127,7 @@ public class Text implements RenderElement, Alignable<Text> {
      * @since 1.2.7
      */
     public Text setText(TextHelper text) {
-        this.text = text.getRaw();
-        updateWidth();
+        updateText(text.getRaw());
         return this;
     }
 
@@ -150,18 +147,9 @@ public class Text implements RenderElement, Alignable<Text> {
         return this.width;
     }
 
-    private void updateWidth() {
-        width = measureWidth(text);
-    }
-
-    private static int measureWidth(net.minecraft.network.chat.Component text) {
-        if (mc.isSameThread()) {
-            return mc.font.width(text);
-        }
-        if (JsMacrosClient.clientCore.profile.checkJoinedThreadStack()) {
-            throw new IllegalThreadStateException("Attempted to wait on the Minecraft thread while currently joined to it");
-        }
-        return mc.submit(() -> mc.font.width(text)).join();
+    private void updateText(net.minecraft.network.chat.Component text) {
+        this.width = ClientTextWidth.measure(text);
+        this.text = text;
     }
 
     /**
@@ -412,8 +400,7 @@ public class Text implements RenderElement, Alignable<Text> {
          */
         public Builder text(TextHelper text) {
             if (text != null) {
-                this.text = text.getRaw();
-                updateWidth();
+                updateText(text.getRaw());
             }
             return this;
         }
@@ -425,8 +412,7 @@ public class Text implements RenderElement, Alignable<Text> {
          */
         public Builder text(TextBuilder text) {
             if (text != null) {
-                this.text = text.build().getRaw();
-                updateWidth();
+                updateText(text.build().getRaw());
             }
             return this;
         }
@@ -438,8 +424,7 @@ public class Text implements RenderElement, Alignable<Text> {
          */
         public Builder text(String text) {
             if (text != null) {
-                this.text = net.minecraft.network.chat.Component.literal(text);
-                updateWidth();
+                updateText(net.minecraft.network.chat.Component.literal(text));
             }
             return this;
         }
@@ -692,8 +677,9 @@ public class Text implements RenderElement, Alignable<Text> {
             return pos(x, y);
         }
 
-        private void updateWidth() {
-            width = measureWidth(text);
+        private void updateText(net.minecraft.network.chat.Component text) {
+            this.width = ClientTextWidth.measure(text);
+            this.text = text;
         }
 
     }

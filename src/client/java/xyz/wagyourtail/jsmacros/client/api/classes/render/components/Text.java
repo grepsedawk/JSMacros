@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
@@ -16,6 +17,7 @@ import xyz.wagyourtail.doclet.DocletIgnore;
 import xyz.wagyourtail.jsmacros.client.api.classes.TextBuilder;
 import xyz.wagyourtail.jsmacros.client.api.classes.render.IDraw2D;
 import xyz.wagyourtail.jsmacros.client.api.helper.TextHelper;
+import xyz.wagyourtail.jsmacros.client.util.ClientTextWidth;
 import xyz.wagyourtail.jsmacros.client.util.ColorUtil;
 
 import java.nio.FloatBuffer;
@@ -46,11 +48,10 @@ public class Text implements RenderElement, Alignable<Text> {
     }
 
     public Text(TextHelper text, int x, int y, int color, int zIndex, boolean shadow, double scale, float rotation) {
-        this.text = text.getRaw();
+        updateText(text.getRaw());
         this.x = x;
         this.y = y;
         setColor(color);
-        this.width = mc.font.width(this.text);
         this.shadow = shadow;
         this.scale = scale;
         this.rotation = Mth.wrapDegrees(rotation);
@@ -111,8 +112,7 @@ public class Text implements RenderElement, Alignable<Text> {
      * @since 1.0.5
      */
     public Text setText(String text) {
-        this.text = net.minecraft.network.chat.Component.literal(text);
-        this.width = mc.font.width(text);
+        updateText(Component.literal(text));
         return this;
     }
 
@@ -122,9 +122,17 @@ public class Text implements RenderElement, Alignable<Text> {
      * @since 1.2.7
      */
     public Text setText(TextHelper text) {
-        this.text = text.getRaw();
-        this.width = mc.font.width(this.text);
+        updateText(text.getRaw());
         return this;
+    }
+
+    private void updateText(Component text) {
+        this.width = measureWidth(text);
+        this.text = text;
+    }
+
+    private static int measureWidth(Component text) {
+        return ClientTextWidth.measure(text);
     }
 
     /**
@@ -463,7 +471,7 @@ public class Text implements RenderElement, Alignable<Text> {
          * @since 1.8.4
          */
         public int getWidth() {
-            return mc.font.width(text);
+            return measureWidth(text);
         }
 
         /**
