@@ -1,10 +1,11 @@
-import me.modmuss50.mpp.ReleaseType
 import me.modmuss50.mpp.PublishModTask
+import me.modmuss50.mpp.ReleaseType
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.gradle.api.GradleException
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import xyz.wagyourtail.unimined.internal.minecraft.task.RemapJarTaskImpl
+import java.security.MessageDigest
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -16,22 +17,28 @@ plugins {
 val mod_version: String by project.properties
 val maven_group: String by project.properties
 
-val mcProfile = providers.gradleProperty("mcProfile").orElse("26.4").get()
-
-val profileProperties = Properties().apply {
-    val profileFile = file("versions/$mcProfile.properties")
-    require(profileFile.isFile) { "Missing Minecraft profile: ${profileFile.path}" }
-    profileFile.inputStream().use(::load)
+val profiles = fileTree("versions") { include("*.properties") }.files.sortedBy { it.name }.associate { profile ->
+    profile.nameWithoutExtension to Properties().apply { profile.inputStream().use(::load) }
 }
+val profileVersions = profiles.mapValues { (name, properties) ->
+    val versions = (properties.getProperty("minecraft_versions")
+        ?: throw GradleException("versions/$name.properties is missing 'minecraft_versions'."))
+        .split(',').map(String::trim)
+    require(versions.none(String::isEmpty) && properties.getProperty("minecraft_version") in versions) {
+        "Invalid minecraft_versions in versions/$name.properties"
+    }
+    versions
+}
+val allMinecraftVersions = profileVersions.values.flatten()
+require(allMinecraftVersions.distinct().size == allMinecraftVersions.size) { "Overlapping Minecraft profiles" }
+val mcProfile = providers.gradleProperty("mcProfile").orElse("26.4").get()
+val profileProperties = profiles[mcProfile] ?: throw GradleException("Unknown Minecraft profile: $mcProfile")
 
 fun profileProperty(name: String): String = profileProperties.getProperty(name)
     ?: throw GradleException("versions/$mcProfile.properties is missing '$name'.")
 
 val minecraftVersion = profileProperty("minecraft_version")
-val supportedMinecraftVersions = profileProperty("minecraft_versions").split(',').map(String::trim).filter(String::isNotEmpty)
-require(minecraftVersion in supportedMinecraftVersions) {
-    "versions/$mcProfile.properties must include minecraft_version in minecraft_versions."
-}
+val supportedMinecraftVersions = profileVersions.getValue(mcProfile)
 val fabricLoaderVersion = profileProperty("fabric_loader_version")
 val fabricApiVersion = profileProperty("fabric_api_version")
 val modMenuVersion = profileProperty("modmenu_version")
@@ -386,6 +393,71 @@ tasks.build.configure {
     finalizedBy(createDist)
 }
 
+val universalJar = layout.projectDirectory.file("dist/universal/jsmacros-${project.version}-fabric.jar")
+val checkUniversalJar by tasks.registering {
+    group = "verification"
+    description = "Assemble the universal Fabric jar from checked profile distributions"
+    val jars = profiles.keys.associateWith { file("dist/$it/jsmacros-$it-${project.version}-fabric.jar") }
+    inputs.files(jars.values)
+    inputs.property("profileVersions", profileVersions)
+    inputs.property("modVersion", project.version)
+    outputs.file(universalJar)
+    doLast {
+        xyz.wagyourtail.UniversalJar.assemble(jars, profileVersions, project.version.toString(), universalJar.asFile)
+    }
+}
+
+val validatedUniversalSha256 = providers.gradleProperty("validatedUniversalSha256")
+val verifyUniversalDigest by tasks.registering {
+    group = "verification"
+    description = "Verify the universal jar matches the SHA-256 recorded after validation"
+    doLast {
+        val expected = validatedUniversalSha256.orNull
+            ?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+            ?: throw GradleException("Set -PvalidatedUniversalSha256 to the SHA-256 recorded after universal validation.")
+        val jars = fileTree("dist/universal") { include("jsmacros-*-fabric.jar") }.files
+        if (jars.singleOrNull() != universalJar.asFile) {
+            throw GradleException("Expected exactly one universal main jar: ${universalJar.asFile}.")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        universalJar.asFile.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            var count = input.read(buffer)
+            while (count != -1) {
+                digest.update(buffer, 0, count)
+                count = input.read(buffer)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (!actual.equals(expected, ignoreCase = true)) {
+            throw GradleException("Universal jar SHA-256 mismatch: expected $expected, found $actual.")
+        }
+    }
+}
+
+tasks.withType<PublishModTask>().configureEach {
+    if (name == "publishModrinthFabric") {
+        dependsOn(verifyUniversalDigest)
+    }
+}
+
+val smokeMinecraft = providers.gradleProperty("smokeMinecraft")
+val smokeJava = javaToolchains.launcherFor(java.toolchain)
+val checkUniversalCompatibility by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Load the packaged mod with Fabric on every supported Minecraft version"
+    mustRunAfter(checkUniversalJar)
+    inputs.file(universalJar)
+    doFirst {
+        val targets = smokeMinecraft.orNull?.let {
+            require(it in allMinecraftVersions) { "Unsupported Minecraft version: $it" }
+            listOf(it)
+        } ?: allMinecraftVersions
+        commandLine(listOf("python3", "scripts/smoke-client.py", "--headless", "--jar", universalJar.asFile,
+            "--java", smokeJava.get().executablePath.asFile) + targets.flatMap { listOf("--minecraft-version", it) })
+    }
+}
+
 val releaseType = when (channel) {
     "release" -> ReleaseType.STABLE
     "beta" -> ReleaseType.BETA
@@ -398,7 +470,7 @@ val modrinthToken = providers.gradleProperty("modrinth_token")
     .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
 
 fun modrinthChangelog(): String = """
-    JsMacros Reloaded ${project.version} for fabric on Minecraft $minecraftVersion.
+    JsMacros ${project.version} for Fabric on Minecraft ${allMinecraftVersions.joinToString()}. Replace your previous JsMacros jar.
 
     Full changelog: https://github.com/grepsedawk/JsMacros/releases/tag/v${project.version}
 """.trimIndent()
@@ -410,17 +482,13 @@ publishMods {
         modrinth("modrinthFabric") {
             projectId.set(modrinthProjectId)
             accessToken.set(modrinthToken)
-            minecraftVersions.addAll(supportedMinecraftVersions)
+            minecraftVersions.addAll(allMinecraftVersions)
             modLoaders.set(listOf("fabric"))
-
-            version.set("${project.version}+$mcProfile-fabric")
-            displayName.set("JsMacros Reloaded ${project.version} (fabric $mcProfile)")
+            version.set("${project.version}+fabric")
+            displayName.set("JsMacros ${project.version} (Fabric)")
             changelog.set(modrinthChangelog())
             type.set(releaseType)
-            file.set(
-                tasks.named("remapFabricJar", AbstractArchiveTask::class.java)
-                    .flatMap { it.archiveFile }
-            )
+            file.set(universalJar)
         }
     }
 }
@@ -486,8 +554,4 @@ val checkProfileArtifacts by tasks.registering {
             }
         }
     }
-}
-
-tasks.withType(PublishModTask::class.java).configureEach {
-    dependsOn("createDist")
 }

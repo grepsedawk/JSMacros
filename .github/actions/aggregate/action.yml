@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: MIT
+name: Assemble universal JsMacros
+description: Restore profile jars, verify assembly, and smoke test supported Minecraft versions
+inputs:
+  channel:
+    description: Release channel
+    required: true
+  mod-version:
+    description: Version from the release tag, or empty for the project default
+    default: ''
+  build-sha:
+    description: Short commit SHA for dev builds
+    default: ''
+outputs:
+  sha256:
+    description: SHA-256 of the validated universal main jar
+    value: ${{ steps.digest.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: Download profile artifacts
+      uses: actions/download-artifact@v4
+      with:
+        pattern: jars-*
+        path: profile-artifacts
+
+    - name: Restore profile jars and check Python extensions match
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        PYTHON_JARS=()
+        for PROFILE_FILE in versions/*.properties; do
+          PROFILE="${PROFILE_FILE##*/}"
+          PROFILE="${PROFILE%.properties}"
+          DIR="profile-artifacts/jars-$PROFILE/"
+          MAIN=("$DIR"jsmacros-"$PROFILE"-*-fabric.jar)
+          PYTHON=("$DIR"*python*-extension*.jar)
+          if [ "${#MAIN[@]}" -ne 1 ] || [ "${#PYTHON[@]}" -ne 1 ]; then
+            echo "::error::Expected one main jar and one Python extension jar for $PROFILE, found ${#MAIN[@]} and ${#PYTHON[@]}"
+            exit 1
+          fi
+          mkdir -p "dist/$PROFILE"
+          cp "${MAIN[0]}" "${PYTHON[0]}" "dist/$PROFILE/"
+          PYTHON_JARS+=("${PYTHON[0]}")
+        done
+
+        if [ "$(shasum -a 256 "${PYTHON_JARS[@]}" | cut -d ' ' -f 1 | sort -u | wc -l)" -ne 1 ]; then
+          echo "::error::The Python extension jars differ between profiles"
+          exit 1
+        fi
+
+    - name: Test the client smoke harness
+      shell: bash
+      run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+    - name: Test the universal packager
+      shell: bash
+      run: ./gradlew -p buildSrc check
+
+    - name: Assemble and smoke test the universal jar
+      shell: bash
+      env:
+        CHANNEL: ${{ inputs.channel }}
+        MOD_VERSION: ${{ inputs.mod-version }}
+        BUILD_SHA: ${{ inputs.build-sha }}
+      run: |
+        set -euo pipefail
+        ARGS=("-Pchannel=$CHANNEL")
+        if [ -n "$MOD_VERSION" ]; then
+          ARGS+=("-Pmod_version=$MOD_VERSION")
+        fi
+        if [ -n "$BUILD_SHA" ]; then
+          ARGS+=("-Pbuild_sha=$BUILD_SHA")
+        fi
+        ./gradlew checkUniversalJar checkUniversalCompatibility "${ARGS[@]}"
+        PYTHON_JARS=(dist/*/*python*-extension*.jar)
+        cp "${PYTHON_JARS[0]}" dist/universal/
+
+    - name: Record the validated universal jar digest
+      id: digest
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        MAIN=(dist/universal/jsmacros-*-fabric.jar)
+        if [ "${#MAIN[@]}" -ne 1 ]; then
+          echo "::error::Expected one universal main jar, found ${#MAIN[@]}"
+          exit 1
+        fi
+        SHA256=$(sha256sum "${MAIN[0]}" | cut -d ' ' -f 1)
+        echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+    - name: Upload validated universal artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: universal-jars
+        if-no-files-found: error
+        path: dist/universal/*.jar

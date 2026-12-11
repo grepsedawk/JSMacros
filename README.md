@@ -29,14 +29,9 @@ JsMacros Reloaded is a Fabric mod that runs scripts inside your Minecraft client
 ## Getting started
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version.
-2. Grab the jar for your version from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder. Each release has one main jar per Minecraft group:
+2. Grab `jsmacros-2.4.0-fabric.jar` from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder. The same jar works on Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, and 26.4. Remove the old JsMacros jar first.
 
-   | Minecraft | Jar group |
-   | --- | --- |
-   | 26.1, 26.1.1, 26.1.2 | 26.1 |
-   | 26.2 | 26.2 |
-   | 26.3 | 26.3 |
-   | 26.4 | 26.4 |
+   Fabric Loader needs to be at least 0.19.3 on 26.1 and 26.2, 0.19.5 on 26.3, and 0.20.1 on 26.4.
 
 3. Launch the game and press `K` to open the JsMacros hub.
 4. Create a script and bind it to a key or an event.
@@ -60,9 +55,9 @@ See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/
 
 ## Languages
 
-- **JavaScript** runs on GraalJS and ships with the mod.
+- **JavaScript** runs on GraalJS and is bundled in the jar.
 - **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
-- **Python** uses the `jsmacros-python-extension.jar` attached to releases. It's newer and less tested than the other two.
+- **Python** is a separate download, the `jsmacros-python-extension.jar` attached to releases. It's newer and less tested than the other two.
 
 The [editor setup page](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) has TypeScript typings and Python stubs for autocomplete.
 
@@ -76,7 +71,7 @@ You need a JDK to launch Gradle (21 works) and the build utilizes a JDK 25 toolc
 ./gradlew createDist       # build the distributable jars
 ```
 
-The build has one target per jar group in the table above. Select one with `-PmcProfile`; omitting it selects 26.4. Each target writes its build products to `build/<profile>` and its distributable jars to `dist/<profile>`.
+Select a build target with `-PmcProfile` (default 26.4). Each target writes its build products to `build/<profile>` and its jars to `dist/<profile>`. The 26.1 target covers Minecraft 26.1, 26.1.1, and 26.1.2.
 
 ```sh
 ./gradlew check createDist checkProfileArtifacts -PmcProfile=<profile>
@@ -84,14 +79,26 @@ The build has one target per jar group in the table above. Select one with `-Pmc
 
 Run the extension tests on their own with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`.
 
-The 26.1 target packages the 26.1, 26.1.1 and 26.1.2 compatibility group. These are build targets, not a claim that every target has passed a client smoke test. CI runs the extension tests, packages every target, and checks the resulting artifacts on pushes and pull requests. Run `fabricRunClient` against the target you are changing for the graphical smoke test.
+The release jar merges all four targets. Build the four profiles above first, then:
 
-To prepare an isolated client smoke test for a packaged jar, pass the Minecraft version to test; the script picks the matching profile. This example exercises the 26.1.1 entry in the 26.1 group:
+```sh
+./gradlew checkUniversalJar
+```
+
+That produces and checks `dist/universal/jsmacros-2.4.0-fabric.jar`. To run the headless smoke test against it:
+
+```sh
+./gradlew checkUniversalCompatibility -PmcProfile=26.1 -PsmokeMinecraft=26.1.1
+```
+
+These are build targets, not a claim that every Minecraft version has passed a client smoke test. CI runs the extension tests, packages every target, and checks the resulting artifacts on pushes and pull requests. Run `fabricRunClient` against the target you are changing for the graphical smoke test.
+
+To prepare an isolated client smoke test for a packaged jar, pass the Minecraft version to test and the jar with `--jar`; the script picks the matching profile. This example runs the universal jar on 26.1.1:
 
 ```sh
 python3 scripts/smoke-client.py \
   --minecraft-version 26.1.1 \
-  --jar dist/26.1/jsmacros-26.1-<version>-fabric.jar \
+  --jar dist/universal/jsmacros-2.4.0-fabric.jar \
   --prepare-only
 ```
 
@@ -106,7 +113,7 @@ The docs site lives in [`website/`](website) (Astro Starlight). The API referenc
 cd website && npm install && npm run dev
 ```
 
-Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, attaches one main jar per compatibility group, and publishes the corresponding Modrinth versions. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
+Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, attaches it to the release, and publishes it to Modrinth. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
 
 ## License
 

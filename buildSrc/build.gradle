@@ -17,6 +17,7 @@ java {
 
 dependencies {
     implementation gradleApi()
+    implementation localGroovy()
     implementation "xyz.wagyourtail.unimined:unimined:1.4.2-SNAPSHOT"
 }
 
@@ -24,4 +25,20 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
 
     options.release.set 21
+}
+
+def universalJarTest = tasks.register('universalJarTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'xyz.wagyourtail.UniversalJarTest'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    def fixtures = layout.buildDirectory.dir('universal-jar-test')
+    args fixtures.get().asFile.absolutePath
+    doFirst {
+        fixtures.get().asFile.mkdirs()
+    }
+}
+
+tasks.named('check') {
+    dependsOn universalJarTest
 }

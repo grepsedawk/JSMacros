@@ -43,13 +43,49 @@ jobs:
             -Pchannel=dev \
             -Pbuild_sha="$SHORT_SHA"
 
-      - name: Test the client smoke harness
-        if: matrix.profile == '26.1'
-        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Upload profile artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars-${{ matrix.profile }}
+          if-no-files-found: error
+          path: dist/${{ matrix.profile }}/*.jar
+
+  universal:
+    name: Assemble and validate universal jar
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (toolchain) and JDK 21 (Gradle launcher)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: |
+            25
+            21
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-overwrite-existing: true
+
+      - name: Resolve dev build SHA
+        id: dev
+        shell: bash
+        run: echo "build_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble and validate universal artifacts
+        uses: ./.github/actions/aggregate
+        with:
+          channel: dev
+          build-sha: ${{ steps.dev.outputs.build_sha }}
 
       - name: Validate publishing configuration without uploading
+        shell: bash
         run: |
           ./gradlew publishMods --dry-run \
-            -PmcProfile=${{ matrix.profile }} \
+            -Pchannel=release \
             -Pmodrinth_id=XcnNwheM \
             -Pmodrinth_token=validation-placeholder

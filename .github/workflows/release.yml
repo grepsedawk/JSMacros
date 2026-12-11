@@ -77,69 +77,12 @@ jobs:
           if-no-files-found: error
           path: dist/${{ matrix.profile }}/*.jar
 
-  upload-release-assets:
-    name: Upload release assets
-    permissions:
-      contents: write
+  universal:
+    name: Assemble and validate universal jar
     needs: [version, build]
     runs-on: ubuntu-latest
-    steps:
-      - name: Download profile artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: jars-*
-          path: release-artifacts
-
-      - name: Collect main jars and one Python extension jar
-        shell: bash
-        env:
-          V: ${{ needs.version.outputs.mod_version }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          mkdir release-assets
-          PYTHON_JARS=()
-          for PROFILE in 26.1 26.2 26.3 26.4; do
-            DIR="release-artifacts/jars-$PROFILE/"
-            MAIN=("$DIR"jsmacros-"$PROFILE"-"$V"*.jar)
-            PYTHON=("$DIR"*python*-extension*.jar)
-            if [ "${#MAIN[@]}" -ne 1 ] || [ "${#PYTHON[@]}" -ne 1 ]; then
-              echo "::error::Expected one main jar and one Python extension jar for $PROFILE, found ${#MAIN[@]} and ${#PYTHON[@]}"
-              exit 1
-            fi
-            cp "${MAIN[0]}" release-assets/
-            PYTHON_JARS+=("${PYTHON[0]}")
-          done
-
-          if [ "$(shasum -a 256 "${PYTHON_JARS[@]}" | cut -d ' ' -f 1 | sort -u | wc -l)" -ne 1 ]; then
-            echo "::error::The Python extension jars differ between profiles"
-            exit 1
-          fi
-          cp "${PYTHON_JARS[0]}" release-assets/
-
-          ls -1 release-assets
-
-      - name: Upload jars to the GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.event.release.tag_name }}
-        shell: bash
-        run: gh release upload "$TAG" release-assets/*.jar --clobber
-
-  publish-modrinth:
-    name: Publish Minecraft ${{ matrix.profile }} to Modrinth
-    needs: [version, build]
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: ['26.1', '26.2', '26.3', '26.4']
-    env:
-      MODRINTH_PROJECT: XcnNwheM
-      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-      CHANNEL: ${{ needs.version.outputs.channel }}
-      MOD_VERSION: ${{ needs.version.outputs.mod_version }}
+    outputs:
+      sha256: ${{ steps.aggregate.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -157,23 +100,92 @@ jobs:
         with:
           cache-overwrite-existing: true
 
-      - name: Publish the compatibility group
+      - name: Assemble and validate universal artifacts
+        id: aggregate
+        uses: ./.github/actions/aggregate
+        with:
+          channel: ${{ needs.version.outputs.channel }}
+          mod-version: ${{ needs.version.outputs.mod_version }}
+
+  upload-release-assets:
+    name: Upload release assets
+    permissions:
+      contents: write
+    needs: universal
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download validated universal artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: universal-jars
+          path: release-assets
+
+      - name: Upload jars to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          VALIDATED_UNIVERSAL_SHA256: ${{ needs.universal.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          MAIN=(release-assets/jsmacros-*-fabric.jar)
+          if [ "${#MAIN[@]}" -ne 1 ] || [[ ! "$VALIDATED_UNIVERSAL_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::Expected one universal main jar and its validated SHA-256"
+            exit 1
+          fi
+          printf '%s  %s\n' "$VALIDATED_UNIVERSAL_SHA256" "${MAIN[0]}" | sha256sum --check --strict
+          gh release upload "$TAG" release-assets/*.jar --clobber
+
+  publish-modrinth:
+    name: Publish universal jar to Modrinth
+    needs: [version, universal]
+    runs-on: ubuntu-latest
+    env:
+      MODRINTH_PROJECT: XcnNwheM
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+      MOD_VERSION: ${{ needs.version.outputs.mod_version }}
+      VALIDATED_UNIVERSAL_SHA256: ${{ needs.universal.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (toolchain) and JDK 21 (Gradle launcher)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: |
+            25
+            21
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-overwrite-existing: true
+
+      - name: Download validated universal artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: universal-jars
+          path: dist/universal
+
+      - name: Publish the universal jar
         if: env.MODRINTH_TOKEN != ''
         run: |
           ./gradlew publishMods \
-            -PmcProfile=${{ matrix.profile }} \
             -Pchannel="$CHANNEL" \
-            -Pmod_version="$MOD_VERSION"
+            -Pmod_version="$MOD_VERSION" \
+            -PvalidatedUniversalSha256="$VALIDATED_UNIVERSAL_SHA256"
 
       # mod-publish-plugin cannot set the environment field per version.
       - name: Mark the exact Modrinth version as client-side
         if: env.MODRINTH_TOKEN != ''
         shell: bash
-        env:
-          PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
-          VERSION_NUMBER="$MOD_VERSION+$PROFILE-fabric"
+          VERSION_NUMBER="$MOD_VERSION+fabric"
           VID=$(curl -fsS -H "Authorization: $MODRINTH_TOKEN" \
                 "https://api.modrinth.com/v3/project/$MODRINTH_PROJECT/version" \
             | jq -r --arg target "$VERSION_NUMBER" \

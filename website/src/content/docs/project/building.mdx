@@ -8,10 +8,10 @@ You need a JDK to launch Gradle (21 works), and the build uses a JDK 25 toolchai
 ```sh
 git clone https://github.com/grepsedawk/JSMacros
 cd JSMacros
-git checkout v2.3.0
+git checkout v2.4.0
 ./gradlew build            # compile and assemble the jars
 ./gradlew fabricRunClient  # launch a dev Minecraft client with the mod loaded
-./gradlew createDist       # build the distributable jars into dist/26.4/
+./gradlew createDist       # build the 26.4 distributable jars into dist/26.4/
 ```
 
 ## Minecraft profiles
@@ -26,6 +26,21 @@ Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3` or `26.4`. The
 JUnit tests live in `extension/src/test`, `extension/graal/js/src/test` and `extension/graal/python/src/test`. Run them with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`. Use `fabricRunClient` with the profile you are changing for an in-game smoke test.
 
 CI runs `check createDist checkProfileArtifacts` for all 4 profiles on pushes and pull requests. Those checks do not replace an in-game smoke test.
+
+## The universal jar
+
+Fabric Loader picks one implementation from `jsmacros-2.4.0-fabric.jar` before applying mixins. The jar has one copy of each shared language dependency. To build it from scratch:
+
+```sh
+for profile in 26.1 26.2 26.3 26.4; do
+  ./gradlew check createDist checkProfileArtifacts -PmcProfile="$profile" || exit 1
+done
+./gradlew checkUniversalJar
+```
+
+That writes `dist/universal/jsmacros-2.4.0-fabric.jar`. Run `./gradlew checkUniversalCompatibility` to load it on every supported Minecraft version without opening a window. This needs Python 3 and downloads the clients and their libraries. Add `-PsmokeMinecraft=26.1.1` to check just one version.
+
+`scripts/smoke-client.py` accepts the same jar with `--jar dist/universal/jsmacros-2.4.0-fabric.jar` plus `--minecraft-version`, if you want to prepare or launch a client by hand.
 
 ## Generating the API docs
 
@@ -57,4 +72,4 @@ JSMACROS_API_DIR=../build/26.4/docs/web npm run build
 
 ## Releases
 
-A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`, for example `v2.3.0`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, attaches one main jar per profile and one shared Python extension jar to the release, and publishes the main jars to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
+A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`, for example `v2.4.0`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, merges them into the single `jsmacros-X.Y.Z-fabric.jar`, attaches it and the shared Python extension jar to the release, and publishes the main jar to Modrinth. A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
