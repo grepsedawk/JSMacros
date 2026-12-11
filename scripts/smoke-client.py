@@ -465,6 +465,10 @@ def prepare(args: argparse.Namespace) -> tuple[list[str], Path]:
             else:
                 classpath.append(path)
     classpath.append(client_path)
+    if args.headless:
+        return [java, "-Djava.awt.headless=true", "-cp", os.pathsep.join(map(str, classpath)),
+                str(ROOT / "scripts" / "CheckUniversal.java"), str(game_dir), args.minecraft_version, profile], runtime
+
     natives_dir = runtime / "natives"
     extract_natives(native_archives, natives_dir)
 
@@ -510,7 +514,8 @@ def main() -> int:
     global CACHE_SOURCES
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", help="Version profile, such as 26.1; derived from --minecraft-version when omitted")
-    parser.add_argument("--minecraft-version", required=True)
+    parser.add_argument("--minecraft-version", dest="versions", action="append", required=True)
+    parser.add_argument("--headless", action="store_true", help="Verify a universal jar without launching the game")
     parser.add_argument("--jar", help="Packaged mod jar; defaults to the sole dist/<profile> jar")
     parser.add_argument("--prepare-only", action="store_true", help="Prepare and print the command without launching")
     parser.add_argument("--java", help="Java executable; must match Minecraft metadata's Java major")
@@ -523,6 +528,17 @@ def main() -> int:
     configured = [Path(path).expanduser() for path in args.asset_cache]
     CACHE_SOURCES = tuple(path for path in (*configured, *DEFAULT_CACHE_SOURCES) if path.is_dir())
     try:
+        if args.headless:
+            if args.game_dir or args.prepare_only or not args.jar:
+                parser.error("--headless requires --jar and cannot use --game-dir or --prepare-only")
+            for args.minecraft_version in args.versions:
+                with tempfile.TemporaryDirectory(prefix="jsmacros-check-") as args.game_dir:
+                    command, runtime = prepare(args)
+                    subprocess.run(command, cwd=runtime, check=True)
+            return 0
+        if len(args.versions) != 1:
+            parser.error("Multiple versions require --headless")
+        args.minecraft_version = args.versions[0]
         command, runtime = prepare(args)
     except SmokeError as error:
         parser.error(str(error))

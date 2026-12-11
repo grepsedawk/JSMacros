@@ -56,6 +56,8 @@ For a language that needs `JavaWrapper` to turn script functions into callbacks,
 
 ## Writing a library extension
 
+For a `compileOnly` dependency, extract the matching `META-INF/jars/jsmacros-26.x.jar` from the universal jar (for example, `jsmacros-26.4.jar` for Minecraft 26.4). Install only the outer universal jar in `mods/`.
+
 The smallest useful extension adds one global. A class like so:
 
 ```java

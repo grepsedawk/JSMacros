@@ -1,29 +1,31 @@
 ---
 title: Install
-description: Download the right jar for your Minecraft version, drop it in mods, and optionally add Python or Ruby support.
+description: Download the single JsMacros jar, drop it in mods, and optionally add Python or Ruby support.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-JsMacros Reloaded runs on Fabric only. Release 2.3.0 needs [Fabric Loader](https://fabricmc.net/use/). The minimum version for each jar is listed below. Its `fabric.mod.json` does not declare Fabric API as a dependency.
+JsMacros runs on Fabric only. Pick a [Fabric Loader](https://fabricmc.net/use/) version that meets the minimum below. You don't need to install Fabric API separately.
 
-## Pick a jar
+## Get the jar
 
-Release 2.3.0 (2026-12-09) adds Minecraft 26.4 and ships these jars:
+Release 2.4.0 is a single jar, `jsmacros-2.4.0-fabric.jar`, for every supported Minecraft version. There is no per-version jar to choose anymore.
 
-| Minecraft | File | Fabric Loader minimum |
-| --- | --- | --- |
-| 26.1, 26.1.1, 26.1.2 | `jsmacros-26.1-2.3.0-fabric.jar` | 0.19.3 |
-| 26.2 | `jsmacros-26.2-2.3.0-fabric.jar` | 0.19.3 |
-| 26.3 | `jsmacros-26.3-2.3.0-fabric.jar` | 0.19.5 |
-| 26.4 | `jsmacros-26.4-2.3.0-fabric.jar` | 0.20.1 |
+| Minecraft | Fabric Loader minimum |
+| --- | --- |
+| 26.1, 26.1.1, 26.1.2 | 0.19.3 |
+| 26.2 | 0.19.3 |
+| 26.3 | 0.19.5 |
+| 26.4 | 0.20.1 |
 
-Download them from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releases) or from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded). The release also includes `jsmacros-python-extension.jar`, covered below.
+If Fabric Loader suggests switching to the wrong Minecraft version, check that your loader meets the minimum above first.
+
+Download it from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releases) or from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded). It replaces the old mod, so delete any older JsMacros jar from `mods` rather than keeping both. The release also includes `jsmacros-python-extension.jar`, covered below.
 
 <Steps>
 
 1. Install Fabric Loader for your Minecraft version and make a profile in the launcher.
-2. Put the matching `jsmacros-...-fabric.jar` in the `mods` folder.
+2. Put `jsmacros-2.4.0-fabric.jar` in the `mods` folder.
 3. Start the game. Press `K` to open the macro hub (you can rebind it in Controls), or open it from Mod Menu if you have that installed.
 
 </Steps>
@@ -34,7 +36,7 @@ The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `conf
 
 ## Languages
 
-JavaScript works out of the box. Other languages are add-ons:
+JavaScript comes with the mod. Python and Ruby are add-ons:
 
 - **Python**: drop `jsmacros-python-extension.jar` in `config/jsMacros/Extensions/`. This runs on GraalPy. Running Python scripts end to end is untested, so expect rough edges. See [Python](/JSMacros/languages/python/).
 - **Ruby**: a separate Fabric mod, [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), goes in `mods/`. It needs `fabric-language-kotlin`. See [Ruby](/JSMacros/languages/ruby/).
@@ -43,9 +45,9 @@ Language extensions can also be dropped into `config/jsMacros/Extensions/` as ja
 
 ## Updating
 
-Swap the old jar in `mods` for the new one. Your `config/jsMacros/` folder (scripts, profiles, settings) is left alone. Use the jar that matches your Minecraft version, since each release builds one per version.
+Swap the old jar in `mods` for the new one, and don't leave both in there. Your `config/jsMacros/` folder (scripts, profiles, settings) is left alone. The same jar works on all 6 supported Minecraft versions, so you can keep it when you move to a newer one (check the loader minimum above).
 
-Release 2.3.0 fixes `AdvancementHelper.getRecipes()` throwing `ClassCastException` on Minecraft 26.1 and 26.2. On 26.1, item cooldowns now use item ids.
+Release 2.3.0 fixed `AdvancementHelper.getRecipes()` throwing `ClassCastException` on Minecraft 26.1 and 26.2. On 26.1, item cooldowns now use item ids.
 
 ## Minecraft version differences
 

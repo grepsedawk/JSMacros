@@ -1,6 +1,5 @@
 package xyz.wagyourtail.jsmacros.client.mixin.access;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
@@ -18,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
 import xyz.wagyourtail.jsmacros.client.access.IInventory;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
+import xyz.wagyourtail.jsmacros.client.util.InventorySlotIndex;
 
 import java.util.List;
 
@@ -71,10 +71,7 @@ public class MixinAbstractContainerScreen<T extends AbstractContainerMenu> exten
         for (SlotGroup group : slotGroups) {
             for (SlotWidget widget : group.children()) {
                 Slot slot = widget.slot();
-                if (!slot.isActive()) continue;
-
-                int index = menu.slots.indexOf(slot);
-                context.text(Minecraft.getInstance().font, String.valueOf(index), widget.getX(), widget.getY(), 0xCCFFFFFF, false);
+                InventorySlotIndex.draw(context, menu, slot, widget.getX(), widget.getY());
             }
         }
     }

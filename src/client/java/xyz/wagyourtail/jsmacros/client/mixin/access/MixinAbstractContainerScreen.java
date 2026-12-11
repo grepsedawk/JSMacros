@@ -1,6 +1,5 @@
 package xyz.wagyourtail.jsmacros.client.mixin.access;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -16,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.wagyourtail.jsmacros.client.JsMacrosClient;
 import xyz.wagyourtail.jsmacros.client.access.IInventory;
 import xyz.wagyourtail.jsmacros.client.config.ClientConfigV2;
+import xyz.wagyourtail.jsmacros.client.util.InventorySlotIndex;
 
 @Mixin(AbstractContainerScreen.class)
 public class MixinAbstractContainerScreen<T extends AbstractContainerMenu> extends Screen implements IInventory {
@@ -58,10 +58,7 @@ public class MixinAbstractContainerScreen<T extends AbstractContainerMenu> exten
     private void onDrawSlot(GuiGraphicsExtractor context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         if (!JsMacrosClient.clientCore.config.getOptions(ClientConfigV2.class).showSlotIndexes) return;
 
-        if (!slot.isActive()) return;
-
-        int index = menu.slots.indexOf(slot);
-        context.text(Minecraft.getInstance().font, String.valueOf(index), slot.x, slot.y, 0xCCFFFFFF, false);
+        InventorySlotIndex.draw(context, menu, slot, slot.x, slot.y);
     }
 
 }
