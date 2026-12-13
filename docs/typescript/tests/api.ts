@@ -352,6 +352,17 @@ namespace TypeScriptRegression {
     const javaStringArray = strings.toArray(length => new JavaStringArray(length));
     type ToArrayResult = Assert<Equal<typeof javaStringArray, JavaArray<string | null>>>;
     const collection = strings as JavaCollection<string>;
+    const fromList = Java.from(javaList);
+    type FromList = Assert<Equal<typeof fromList, string[]>>;
+    const fromCollection = Array.from(collection);
+    type FromCollection = Assert<Equal<typeof fromCollection, string[]>>;
+    const arrayOrList = Math.random() < 0.5 ? javaStrings : javaList;
+    const fromEither = Java.from(arrayOrList);
+    type FromEither = Assert<Equal<typeof fromEither, string[]>>;
+    // @ts-expect-error
+    Java.from(collection);
+    // @ts-expect-error
+    Java.from(null as unknown as JavaSet<string>);
     const collectionArray = collection.toArray(length => new JavaStringArray(length + 1));
     type CollectionToArray = Assert<Equal<typeof collectionArray, JavaArray<string | null>>>;
     const listArray = javaList.toArray(length => new JavaStringArray(length + 1));
