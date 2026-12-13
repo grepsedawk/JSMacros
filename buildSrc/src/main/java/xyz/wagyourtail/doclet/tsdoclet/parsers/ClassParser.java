@@ -13,6 +13,26 @@ import java.util.*;
 
 public class ClassParser extends AbstractParser {
     private static final Set<String> objectAliases = Set.of("void", "any", "JavaObject", "Object");
+    private static final Map<String, String> functionalBrands = Map.ofEntries(
+        Map.entry("java.lang.Runnable",                "Runnable]: () => void"),
+        Map.entry("java.util.Comparator",              "Comparator]: (first: T, second: T) => number"),
+        Map.entry("java.util.function.Consumer",       "Consumer]: (value: T) => void"),
+        Map.entry("java.util.function.BiConsumer",     "BiConsumer]: (first: T, second: U) => void"),
+        Map.entry("java.util.function.Function",       "Function]: (value: T) => R"),
+        Map.entry("java.util.function.BiFunction",     "BiFunction]: (first: T, second: U) => R"),
+        Map.entry("java.util.function.UnaryOperator",  "UnaryOperator]: (value: T) => T"),
+        Map.entry("java.util.function.BinaryOperator", "BinaryOperator]: (first: T, second: T) => T"),
+        Map.entry("java.util.function.IntFunction",    "IntFunction]: (value: int) => R"),
+        Map.entry("java.util.function.Predicate",      "Predicate]: (value: T) => boolean"),
+        Map.entry("java.util.function.BiPredicate",    "BiPredicate]: (first: T, second: U) => boolean"),
+        Map.entry("java.util.function.Supplier",       "Supplier]: () => T")
+    );
+    // FWrapper unboxes the wrapped function's own result and passes the comparator's arguments unchanged.
+    private static final Map<String, String> methodWrapperBrands = Map.of(
+        "java.util.function.Predicate",   "Predicate]: (value: T) => R",
+        "java.util.function.BiPredicate", "BiPredicate]: (first: T, second: U) => R",
+        "java.util.Comparator",           "Comparator]: (first: T, second: U) => R"
+    );
     public static final Map<TypeElement, Set<TypeElement>> mixinInterfaceMap = new LinkedHashMap<>();
     public final String className;
     private final Set<TypeElement> superMcClasses = new LinkedHashSet<>();
@@ -24,7 +44,7 @@ public class ClassParser extends AbstractParser {
         StringBuilder s = new StringBuilder(type.getSimpleName());
 
         Element enclosing = type.getEnclosingElement();
-        while (enclosing.getKind() == ElementKind.INTERFACE || enclosing.getKind() == ElementKind.CLASS) {
+        while (enclosing instanceof TypeElement) {
             s.insert(0, enclosing.getSimpleName() + "$");
             enclosing = enclosing.getEnclosingElement();
         }
@@ -49,8 +69,6 @@ public class ClassParser extends AbstractParser {
                 if (!ext.endsWith("any")) {
                     s.append(" extends ").append(ext);
                     if (defaultToAny) s.append(" = any");
-                } else if (ext.startsWith("/* net.minecraft.")) {
-                    s.append(" = ").append(ext);
                 } else if (defaultToAny) s.append(" = any");
                 s.append(", ");
             }
@@ -80,7 +98,7 @@ public class ClassParser extends AbstractParser {
         StringBuilder s = new StringBuilder(" extends ");
 
         String sup = transformType(type.getSuperclass(), false, true);
-        if (objectAliases.contains(sup)) {
+        if (objectAliases.contains(sup) || sup.startsWith("Events.")) {
             s.append("java.lang.Object");
         } else if (sup.startsWith("/* net.minecraft.")) {
             s.append(sup, 0, sup.length() - "any".length()).append("java.lang.Object");
@@ -97,11 +115,17 @@ public class ClassParser extends AbstractParser {
             interfaces.add(e.asType());
             System.out.println("Added mixin interface " + e.getSimpleName() + " on class " + type.getSimpleName());
         }
-        if (interfaces.isEmpty()) return "";
+        String superclass = transformType(type.getSuperclass(), false, true);
+        if (interfaces.isEmpty() && !superclass.startsWith("Events.")) return "";
 
         Set<String> strings = new TreeSet<>();
+        if (superclass.startsWith("Events.")) strings.add(superclass);
         for (TypeMirror ifa : interfaces) {
-            strings.add(transformType(ifa, false, true));
+            String name = transformType(ifa, false, true);
+            String brand = isMethodWrapper() ? methodWrapperBrands.get(
+                    ((TypeElement) ((DeclaredType) ifa).asElement()).getQualifiedName().toString()) : null;
+            if (brand != null) name = "Omit<" + name + ", typeof JavaSAM." + brand.substring(0, brand.indexOf(']')) + ">";
+            strings.add(name);
         }
 
         StringBuilder s = new StringBuilder(" extends ");
@@ -116,6 +140,10 @@ public class ClassParser extends AbstractParser {
         s.setLength(s.length() - ", ".length());
 
         return s.toString();
+    }
+
+    private boolean isMethodWrapper() {
+        return type.getQualifiedName().contentEquals("xyz.wagyourtail.jsmacros.core.MethodWrapper");
     }
 
     private void getSuperClasses(Set<TypeElement> set, TypeElement c) {
@@ -172,7 +200,7 @@ public class ClassParser extends AbstractParser {
         Element e = ((DeclaredType) type).asElement();
         do {
             e = e.getEnclosingElement();
-        } while (e.getKind() == ElementKind.CLASS || e.getKind() == ElementKind.INTERFACE);
+        } while (e instanceof TypeElement);
 
         return ((PackageElement) e).getQualifiedName().toString().startsWith("net.minecraft.");
     }
@@ -285,7 +313,7 @@ public class ClassParser extends AbstractParser {
         StringBuilder s = new StringBuilder(genComment(type));
         if (!s.isEmpty() && s.charAt(0) == '\n') s.deleteCharAt(0);
 
-        String className = getClassName(true);
+        String className = getClassName(true, true);
         String temp;
         if (type.getKind().isInterface()) {
             s.append("abstract class ").append(className).append(" extends java.lang.Interface {\n")
@@ -294,6 +322,8 @@ public class ClassParser extends AbstractParser {
             if (!(temp = genStaticMethods(methods)).isEmpty()) s.append("\n").append(StringHelpers.tabIn(temp)).append("\n");
             s.append("}\ninterface ").append(className).append(buildImplements()).append(" {\n");
             int len = s.length();
+            String brand = functionalBrands.get(type.getQualifiedName().toString());
+            if (brand != null) s.append("    readonly [JavaSAM.").append(brand).append(";\n");
             if (!(temp = genFields(fields)).isEmpty()) s.append(StringHelpers.tabIn(temp));
             if (!(temp = genMethods(methods)).isEmpty()) s.append("\n").append(StringHelpers.tabIn(temp)).append("\n");
             if (len == s.length()) s.setLength(len - "\n".length());
@@ -302,7 +332,14 @@ public class ClassParser extends AbstractParser {
             //noinspection SpellCheckingInspection
             String constrs = genConstructors(constructors);
             String implementS = buildImplements();
-            if (!implementS.isEmpty()) s.append("interface ").append(className).append(implementS).append(" {}\n");
+            if (!implementS.isEmpty()) {
+                s.append("interface ").append(className).append(implementS).append(" {");
+                if (isMethodWrapper()) {
+                    s.append("\n");
+                    for (String brand : new TreeSet<>(methodWrapperBrands.values())) s.append("    readonly [JavaSAM.").append(brand).append(";\n");
+                }
+                s.append("}\n");
+            }
             if (constrs.isBlank()) s.append("abstract ");
             s.append("class ").append(className).append(buildExtends()).append(" {\n")
                     .append(StringHelpers.tabIn(getClassHeader()));

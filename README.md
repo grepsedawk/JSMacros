@@ -24,12 +24,12 @@
 
 ---
 
-JsMacros Reloaded is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
+JsMacros is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
 
 ## Getting started
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version.
-2. Grab `jsmacros-2.4.0-fabric.jar` from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder. The same jar works on Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, and 26.4. Remove the old JsMacros jar first.
+2. Grab `jsmacros-<version>-fabric.jar` from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder. The same jar works on Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, and 26.4. Remove the old JsMacros jar first.
 
    Fabric Loader needs to be at least 0.19.3 on 26.1 and 26.2, 0.19.5 on 26.3, and 0.20.1 on 26.4.
 
@@ -59,7 +59,11 @@ See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/
 - **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
 - **Python** is a separate download, the `jsmacros-python-extension.jar` attached to releases. It's newer and less tested than the other two.
 
-The [editor setup page](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) has TypeScript typings and Python stubs for autocomplete.
+## Editor autocomplete
+
+[Editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
+
+For [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) after 2.4.0, download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` for your mod version and Minecraft profile. The 2.4.0 release has no TypeScript archives. The editor setup page also has development downloads and Python stubs.
 
 ## Development
 
@@ -71,10 +75,12 @@ You need a JDK to launch Gradle (21 works) and the build utilizes a JDK 25 toolc
 ./gradlew createDist       # build the distributable jars
 ```
 
-Select a build target with `-PmcProfile` (default 26.4). Each target writes its build products to `build/<profile>` and its jars to `dist/<profile>`. The 26.1 target covers Minecraft 26.1, 26.1.1, and 26.1.2.
+Select a build target with `-PmcProfile` (default 26.4). Each target writes its build products to `build/<profile>` and its jars, docs, and TypeScript archives to `dist/<profile>`. The 26.1 target covers Minecraft 26.1, 26.1.1, and 26.1.2.
 
 ```sh
-./gradlew check createDist checkProfileArtifacts -PmcProfile=<profile>
+for profile in 26.1 26.2 26.3 26.4; do
+    ./gradlew check createDist checkProfileArtifacts -PmcProfile="$profile" || break
+done
 ```
 
 Run the extension tests on their own with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`.
@@ -113,7 +119,9 @@ The docs site lives in [`website/`](website) (Astro Starlight). The API referenc
 cd website && npm install && npm run dev
 ```
 
-Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, attaches it to the release, and publishes it to Modrinth. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
+Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the shared Python extension jar and, starting with the next release after 2.4.0, the zip and npm-compatible `.tgz` of TypeScript headers for each profile. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
+
+The Modrinth project description comes from this README's player section, between `---` and `## Development`, followed by the latest stable GitHub release notes. It syncs when the README or `scripts/modrinth-description.mjs` changes on `main`, after a successful stable release, or when the description workflow is run manually. Keep those delimiters and use absolute links in the player section so they work on Modrinth too.
 
 ## License
 
