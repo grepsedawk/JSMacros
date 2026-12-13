@@ -63,6 +63,15 @@ jobs:
         with:
           cache-overwrite-existing: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: docs/typescript/package-lock.json
+
+      - name: Install TypeScript checker
+        run: npm ci --prefix docs/typescript
+
       - name: Test and package
         run: |
           ./gradlew check createDist checkProfileArtifacts \
@@ -70,12 +79,20 @@ jobs:
             -Pchannel="$CHANNEL" \
             -Pmod_version="$MOD_VERSION"
 
+      - name: Check TypeScript declarations and examples
+        run: |
+          npm test --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+          npm run test:package --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+
       - name: Upload profile artifacts
         uses: actions/upload-artifact@v4
         with:
           name: jars-${{ matrix.profile }}
           if-no-files-found: error
-          path: dist/${{ matrix.profile }}/*.jar
+          path: |
+            dist/${{ matrix.profile }}/*.jar
+            dist/${{ matrix.profile }}/*.zip
+            dist/${{ matrix.profile }}/*.tgz
 
   universal:
     name: Assemble and validate universal jar
@@ -120,7 +137,7 @@ jobs:
           name: universal-jars
           path: release-assets
 
-      - name: Upload jars to the GitHub release
+      - name: Upload jars and TypeScript packages to the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -136,7 +153,14 @@ jobs:
             exit 1
           fi
           printf '%s  %s\n' "$VALIDATED_UNIVERSAL_SHA256" "${MAIN[0]}" | sha256sum --check --strict
-          gh release upload "$TAG" release-assets/*.jar --clobber
+          gh release upload "$TAG" release-assets/*.{jar,zip,tgz} --clobber
+
+  sync-description:
+    needs: [version, upload-release-assets, publish-modrinth]
+    if: ${{ needs.version.outputs.channel == 'release' && !github.event.release.prerelease }}
+    uses: ./.github/workflows/modrinth-description.yml
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
 
   publish-modrinth:
     name: Publish universal jar to Modrinth

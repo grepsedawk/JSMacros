@@ -40,6 +40,10 @@ runs:
             echo "::error::Expected one main jar and one Python extension jar for $PROFILE, found ${#MAIN[@]} and ${#PYTHON[@]}"
             exit 1
           fi
+          VERSION=${MAIN[0]#"${DIR}jsmacros-$PROFILE-"}
+          VERSION=${VERSION%-fabric.jar}
+          mkdir -p dist/universal
+          cp "${DIR}jsmacros-typescript-$PROFILE-$VERSION".{zip,tgz} dist/universal/
           mkdir -p "dist/$PROFILE"
           cp "${MAIN[0]}" "${PYTHON[0]}" "dist/$PROFILE/"
           PYTHON_JARS+=("${PYTHON[0]}")
@@ -96,4 +100,7 @@ runs:
       with:
         name: universal-jars
         if-no-files-found: error
-        path: dist/universal/*.jar
+        path: |
+          dist/universal/*.jar
+          dist/universal/*.zip
+          dist/universal/*.tgz

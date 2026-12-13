@@ -34,6 +34,15 @@ jobs:
         with:
           cache-overwrite-existing: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: docs/typescript/package-lock.json
+
+      - name: Install TypeScript checker
+        run: npm ci --prefix docs/typescript
+
       - name: Test and package
         shell: bash
         run: |
@@ -43,12 +52,20 @@ jobs:
             -Pchannel=dev \
             -Pbuild_sha="$SHORT_SHA"
 
+      - name: Check TypeScript declarations and examples
+        run: |
+          npm test --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+          npm run test:package --prefix docs/typescript -- ../../build/${{ matrix.profile }}/docs/typescript
+
       - name: Upload profile artifacts
         uses: actions/upload-artifact@v4
         with:
           name: jars-${{ matrix.profile }}
           if-no-files-found: error
-          path: dist/${{ matrix.profile }}/*.jar
+          path: |
+            dist/${{ matrix.profile }}/*.jar
+            dist/${{ matrix.profile }}/*.zip
+            dist/${{ matrix.profile }}/*.tgz
 
   universal:
     name: Assemble and validate universal jar
@@ -70,6 +87,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
         with:
           cache-overwrite-existing: true
+
+      - name: Check Modrinth description against the README
+        run: node --test scripts/modrinth-description.test.mjs
 
       - name: Resolve dev build SHA
         id: dev

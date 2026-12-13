@@ -17,6 +17,7 @@ import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
+import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
 import java.io.File;
 import java.io.IOException;
@@ -31,11 +32,12 @@ public class Main implements Doclet {
     public static final PackageTree classes = new PackageTree("Packages");
     public static DocTrees treeUtils;
     public static Elements elementUtils;
+    public static Types typeUtils;
     public static final Map<String, String> enumTypes = new TreeMap<>();
     private final Map<String, String> filterableEvents = new TreeMap<>();
 
     public static final List<String> includedClassPath = List.of(
-            "xyz.wagyourtail.jsmacros.client.api.helpers.",
+            "xyz.wagyourtail.jsmacros.client.api.helper.",
             "xyz.wagyourtail.jsmacros.client.api.classes.inventory."
     );
 
@@ -63,7 +65,7 @@ public class Main implements Doclet {
 
     @Override
     public SourceVersion getSupportedSourceVersion() {
-        return SourceVersion.RELEASE_16;
+        return SourceVersion.latestSupported();
     }
 
     @Override
@@ -71,8 +73,15 @@ public class Main implements Doclet {
         Set<? extends Element> elements = environment.getIncludedElements();
         treeUtils = environment.getDocTrees();
         elementUtils = environment.getElementUtils();
+        typeUtils = environment.getTypeUtils();
 
         AbstractParser.initObjectElement();
+        for (String name : List.of(
+                "java.lang.ClassLoader", "java.lang.Module", "java.lang.Package",
+                "java.lang.reflect.RecordComponent", "java.util.ListIterator", "java.util.Map.Entry", "java.io.IOException",
+                "java.net.URLStreamHandlerFactory", "java.net.URLStreamHandler", "java.net.Proxy", "java.net.URLConnection")) {
+            classes.addClass(elementUtils.getTypeElement(name));
+        }
 
         Set<LibraryParser> libraryClasses = new TreeSet<>((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
         Set<EventParser> eventClasses = new TreeSet<>((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.getName(), b.getName()));
@@ -159,14 +168,18 @@ public class Main implements Doclet {
                  * ```
                  * If the type doesn't convert, that means the event type doesn't have any properties
                  */
-                declare const event: Events.BaseEvent;
-                declare const file: Packages.java.io.File;
+                declare const event: Events.BaseEvent | null;
+                declare const file: Packages.java.io.File | null;
 
                 declare namespace Events {
 
                     interface BaseEvent extends JavaObject {
 
                         getEventName(): string;
+                        cancellable(): boolean;
+                        joinable(): boolean;
+                        isCanceled(): boolean;
+                        trigger(): void;
 
                     }
 

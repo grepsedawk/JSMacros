@@ -1,11 +1,13 @@
 
 declare namespace Packages {
 
-    // remove this if someone made a d.ts for minecraft classes
+    /** Minecraft internals are unchecked; this fallback supports Mojang package names and legacy intermediary names. */
     namespace net {
 
         export const minecraft: McPackage;
-        interface McPackage extends JavaPackageColoring, Record<`class_${string}`, McClass> {}
+        type McPackage = JavaPackageColoring & {
+            [name: string]: McPackage & McClass;
+        };
         interface McClass extends java.lang.Object, Record<string, any> {
             new (...args: any[]): any;
             readonly class: JavaClass;
