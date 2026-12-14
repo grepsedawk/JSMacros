@@ -3,7 +3,6 @@ import me.modmuss50.mpp.ReleaseType
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.gradle.api.GradleException
-import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import xyz.wagyourtail.unimined.internal.minecraft.task.RemapJarTaskImpl
 import java.security.MessageDigest
 import java.util.Properties
@@ -50,12 +49,6 @@ val profileAccessWidener = sourceOverlays.reversed()
     ?: file("src/main/resources/jsmacros.accesswidener")
 
 layout.buildDirectory.set(layout.projectDirectory.dir("build/$mcProfile"))
-extra["profileFabricLoaderVersion"] = fabricLoaderVersion
-
-subprojects {
-    val projectPath = path.removePrefix(":").replace(':', '/')
-    layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("projects/$projectPath"))
-}
 
 base {
     archivesName.set("jsmacros-$mcProfile")
@@ -159,6 +152,9 @@ for (sourceSet in allSourceSets) {
     }
 }
 
+core.java.srcDirs("extension/graal/src/main/java", "extension/graal/js/src/main/java")
+core.resources.srcDir("extension/graal/src/main/resources")
+
 tasks.withType<JavaExec>().configureEach {
     workingDir(file("run/$mcProfile"))
 }
@@ -207,7 +203,8 @@ configurations.implementation.configure {
 }
 
 val minecraftLibraries by configurations.getting
-val jsmacrosExtensionInclude by configurations.creating
+val graalRuntime by configurations.creating
+configurations.implementation.configure { extendsFrom(graalRuntime) }
 
 val clientCompileOnly by configurations.getting {
     extendsFrom(configurations.compileOnly.get())
@@ -219,8 +216,9 @@ core.apply {
 }
 
 sourceSets.test {
-    compileClasspath += client.output + client.compileClasspath
-    runtimeClasspath += client.output + client.runtimeClasspath
+    java.srcDirs("extension/src/test/java", "extension/graal/js/src/test/java")
+    compileClasspath += client.output + client.compileClasspath + core.output + core.compileClasspath
+    runtimeClasspath += client.output + client.runtimeClasspath + core.output + core.runtimeClasspath
 }
 
 tasks.test {
@@ -236,7 +234,6 @@ dependencies {
     val coreCompileOnly by configurations.getting
     val fabricModImplementation by configurations.getting
     val fabricInclude by configurations.getting
-    val fabricRuntimeOnly by configurations.getting
     val fabricCompileOnly by configurations.getting
 
     // ExtensionLoader discovers companion-mod extensions via the Fabric entrypoint API.
@@ -252,8 +249,16 @@ dependencies {
     coreImplementation(libs.nv.websocket)
     coreImplementation(libs.javassist)
 
-    jsmacrosExtensionInclude(project(":extension:graal")) { isTransitive = false }
-    jsmacrosExtensionInclude(project(":extension:graal:js")) { isTransitive = false }
+    graalRuntime(graalLibs.graal.sdk)
+    graalRuntime(graalLibs.truffle)
+    graalRuntime(graalLibs.regex)
+    graalRuntime(graalLibs.js)
+    graalRuntime(graalLibs.truffle.runtime)
+
+    testImplementation(libs.jb.annotations)
+    testRuntimeOnly(graalLibs.python)
+    testRuntimeOnly(graalLibs.llvm)
+    testRuntimeOnly("net.fabricmc:fabric-loader:$fabricLoaderVersion")
 
     listOf(
         "fabric-api-base",
@@ -276,9 +281,6 @@ dependencies {
     fabricInclude(libs.javassist)
     fabricInclude(libs.joor)
 
-    fabricRuntimeOnly(project(":extension:graal"))
-    fabricRuntimeOnly(project(":extension:graal:js"))
-    fabricRuntimeOnly(project(":extension:graal:python"))
 }
 
 val removeDist by tasks.registering(Delete::class) {
@@ -289,12 +291,26 @@ tasks.clean.configure {
     finalizedBy(removeDist)
 }
 
-val processCoreResources by tasks.getting(ProcessResources::class) {
-    inputs.property("dependencies", jsmacrosExtensionInclude.files)
-
-    filesMatching("jsmacros.extension.json") {
-        expand("dependencies" to jsmacrosExtensionInclude.files.map { "\"META-INF/jsmacrosdeps/${it.name}\"" }.joinToString(", "))
+val nestedGraalJars by tasks.registering {
+    val artifacts = graalRuntime.resolvedConfiguration.resolvedArtifacts
+    val output = layout.buildDirectory.dir("graal-jars")
+    inputs.files(graalRuntime)
+    inputs.property("coordinates", artifacts.map { it.moduleVersion.id.toString() }.sorted())
+    outputs.dir(output)
+    doLast {
+        delete(output)
+        artifacts.forEach { artifact ->
+            check(artifact.extension == "jar") { "Not a runtime JAR: $artifact" }
+            val module = artifact.moduleVersion.id
+            check(!module.name.contains("enterprise")) { "Enterprise runtime must not be bundled: $module" }
+            val id = module.group.replace('.', '_') + "_" + module.name.replace('-', '_')
+            xyz.wagyourtail.NestedJar.wrap(artifact.file, id, module.version, output.get().file(artifact.file.name).asFile)
+        }
     }
+}
+
+val processCoreResources by tasks.getting(ProcessResources::class) {
+    exclude("jsmacros*.json")
 }
 
 tasks.jar {
@@ -305,6 +321,7 @@ val processFabricResources by tasks.getting(ProcessResources::class) {
     inputs.property("version", project.version)
     inputs.property("minecraftVersions", supportedMinecraftVersions)
     inputs.property("fabricLoaderVersion", fabricLoaderVersion)
+    inputs.files(graalRuntime)
 
     filesMatching("fabric.mod.json") {
         expand(
@@ -313,11 +330,16 @@ val processFabricResources by tasks.getting(ProcessResources::class) {
             "fabric_loader_version" to fabricLoaderVersion,
         )
     }
+    doLast {
+        val metadataFile = destinationDir.resolve("fabric.mod.json")
+        @Suppress("UNCHECKED_CAST")
+        val metadata = JsonSlurper().parse(metadataFile) as MutableMap<String, Any?>
+        metadata["jars"] = graalRuntime.files.sortedBy { it.name }.map { mapOf("file" to "META-INF/jars/${it.name}") }
+        metadataFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)) + "\n")
+    }
 }
 
 val fabricJar by tasks.getting(Zip::class) {
-    dependsOn(":extension:graal:jar")
-    dependsOn(":extension:graal:js:jar")
     from(fabric.output, sourceSets.main.get().output, core.output, client.output)
 
     isPreserveFileTimestamps = false
@@ -325,9 +347,8 @@ val fabricJar by tasks.getting(Zip::class) {
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-    from(jsmacrosExtensionInclude.files) {
-        include("*")
-        into("META-INF/jsmacrosdeps")
+    from(nestedGraalJars) {
+        into("META-INF/jars")
     }
 }
 
@@ -348,17 +369,6 @@ fun docTask(name: String, description: String, doclet: String, outputDir: String
         (options as CoreJavadocOptions).addStringOption("v", mod_version)
         configure()
     }
-
-val generatePyDoc = docTask("generatePyDoc", "Generates the python documentation for the project", "pydoclet", "python/JsMacrosAC/")
-
-val copyPyDoc by tasks.registering(Copy::class) {
-    group = "documentation"
-    dependsOn(generatePyDoc)
-
-    description = "Copies the python documentation to the build folder"
-    from(File(rootProject.rootDir, "docs/python"))
-    into(File(rootProject.layout.buildDirectory.get().asFile, "docs/python"))
-}
 
 val generateTSDoc = docTask("generateTSDoc", "Generates the TypeScript declarations for the project", "tsdoclet", "typescript-generated/") {
     setDestinationDir(layout.buildDirectory.dir("typescript-generated").get().asFile)
@@ -474,13 +484,14 @@ val copyWebDoc by tasks.registering(Copy::class) {
 val createDist by tasks.registering(Sync::class) {
     group = "build"
     description = "Creates all files for the distribution of the project"
-    dependsOn(copyPyDoc, copyTSDoc, copyWebDoc)
+    dependsOn(copyTSDoc, copyWebDoc)
 
-    from(File(rootProject.layout.buildDirectory.get().asFile, "docs"))
+    from(layout.buildDirectory.dir("docs")) {
+        include("web/**", "typescript/**")
+    }
     from(zipTypeScript.flatMap { it.archiveFile })
     from(packTypeScript.flatMap { it.archiveFile })
     from(remapFabricJar.archiveFile)
-    from(project(":extension:graal:python").tasks.jar.get().outputs)
     into(File(rootProject.rootDir, "dist/$mcProfile"))
 }
 
@@ -596,11 +607,6 @@ val checkProfileArtifacts by tasks.registering {
     doLast {
         val artifact = remapFabricJar.archiveFile.get().asFile
         check(artifact.isFile) { "Missing remapped artifact: ${artifact.path}" }
-        val pythonArtifact = project(":extension:graal:python").tasks.named("jar", AbstractArchiveTask::class.java)
-            .get().archiveFile.get().asFile
-        check(file("dist/$mcProfile/${pythonArtifact.name}").isFile) {
-            "Missing Python extension artifact: dist/$mcProfile/${pythonArtifact.name}"
-        }
         for (archive in listOf(zipTypeScript.get(), packTypeScript.get())) {
             val built = archive.archiveFile.get().asFile
             val distributed = file("dist/$mcProfile/${built.name}")
@@ -663,15 +669,19 @@ val checkProfileArtifacts by tasks.registering {
                 "Sodium settings screen mixin is not registered in ${artifact.name}."
             }
 
-            requireEntry("jsmacros.extension.json")
-            val extensionMetadata = JsonSlurper().parseText(readEntry("jsmacros.extension.json")) as Map<*, *>
-            val nestedDependencies = extensionMetadata["dependencies"] as List<*>
-            check(nestedDependencies.any { it.toString().contains("graal", ignoreCase = true) }) {
-                "Core metadata does not declare a Graal extension dependency."
+            requireEntry("xyz/wagyourtail/jsmacros/graal/GraalExtension.class")
+            requireEntry("xyz/wagyourtail/jsmacros/graal/js/JsExtension.class")
+            check(entrypoints["jsmacros"] == listOf("xyz.wagyourtail.jsmacros.graal.GraalExtension", "xyz.wagyourtail.jsmacros.graal.js.JsExtension")) {
+                "Fabric metadata does not register the built-in Graal and JavaScript extensions."
             }
-            nestedDependencies.forEach { nestedDependency -> requireEntry(nestedDependency.toString()) }
-            check(jar.entries().asSequence().any { it.name.startsWith("META-INF/jsmacrosdeps/") && it.name.contains("graal", ignoreCase = true) }) {
-                "The remapped artifact does not embed a Graal extension dependency."
+            val nestedDependencies = (metadata["jars"] as List<*>).map { (it as Map<*, *>)["file"].toString() }
+            graalRuntime.files.forEach { dependency ->
+                val path = "META-INF/jars/${dependency.name}"
+                check(path in nestedDependencies) { "Fabric metadata does not declare $path" }
+                requireEntry(path)
+            }
+            check(jar.entries().asSequence().none { it.name.startsWith("META-INF/jsmacrosdeps/") || it.name == "jsmacros.extension.json" || it.name.startsWith("jsmacros.ext.") }) {
+                "Legacy extension packaging remains in ${artifact.name}"
             }
         }
     }

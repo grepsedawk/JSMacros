@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Download the single JsMacros jar, drop it in mods, and optionally add Python or Ruby support.
+description: Download the single JsMacros jar, drop it in mods, and optionally add the Python or Ruby companion mods.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
@@ -20,7 +20,7 @@ Download the single `jsmacros-<version>-fabric.jar` for every supported Minecraf
 
 If Fabric Loader suggests switching to the wrong Minecraft version, check that your loader meets the minimum above first.
 
-Download it from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releases) or from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded). It replaces the old mod, so delete any older JsMacros jar from `mods` rather than keeping both. The release also includes `jsmacros-python-extension.jar`, covered below.
+Download it from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releases) or from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded). It replaces the old mod, so delete any older JsMacros jar from `mods` rather than keeping both.
 
 <Steps>
 
@@ -36,12 +36,12 @@ The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `conf
 
 ## Languages
 
-JavaScript comes with the mod. Python and Ruby are add-ons:
+JavaScript comes with the mod. Python and Ruby are companion Fabric mods that go in `mods/` next to it:
 
-- **Python**: drop `jsmacros-python-extension.jar` in `config/jsMacros/Extensions/`. This runs on GraalPy. Running Python scripts end to end is untested, so expect rough edges. See [Python](/JSMacros/languages/python/).
+- **Python**: [jsmacros-python](https://github.com/grepsedawk/jsmacros-python), a Fabric mod (MIT) that packages GraalPy, from its [GitHub Actions build](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml) (sign in, last successful run on `main`). It needs JsMacros 2.5.x and Java 25. It's newer and less tested than JavaScript and Ruby. See [Python](/JSMacros/languages/python/).
 - **Ruby**: a separate Fabric mod, [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), goes in `mods/`. It needs `fabric-language-kotlin`. See [Ruby](/JSMacros/languages/ruby/).
 
-Language extensions can also be dropped into `config/jsMacros/Extensions/` as jars, or shipped as a Fabric mod with a `jsmacros` entrypoint. The [extensions reference](/JSMacros/reference/extensions/) has the details.
+Starting with 2.5.0, extensions are only loaded from Fabric mods. Jars in `config/jsMacros/Extensions/` are ignored, so delete the old `jsmacros-python-extension.jar` if you have it. The [extensions reference](/JSMacros/reference/extensions/) has the details.
 
 ## Editor autocomplete
 

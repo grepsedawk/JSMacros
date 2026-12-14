@@ -517,6 +517,7 @@ def main() -> int:
     parser.add_argument("--minecraft-version", dest="versions", action="append", required=True)
     parser.add_argument("--headless", action="store_true", help="Verify a universal jar without launching the game")
     parser.add_argument("--jar", help="Packaged mod jar; defaults to the sole dist/<profile> jar")
+    parser.add_argument("--python-jar", type=Path, help="Also test the Python companion in headless mode")
     parser.add_argument("--prepare-only", action="store_true", help="Prepare and print the command without launching")
     parser.add_argument("--java", help="Java executable; must match Minecraft metadata's Java major")
     parser.add_argument("--game-dir", help="An empty, isolated game directory instead of run/<profile>/<version>/game")
@@ -525,6 +526,8 @@ def main() -> int:
         help="Read-only Minecraft or Prism cache root to reuse after SHA-1 verification",
     )
     args = parser.parse_args()
+    if args.python_jar and not args.headless:
+        parser.error("--python-jar requires --headless")
     configured = [Path(path).expanduser() for path in args.asset_cache]
     CACHE_SOURCES = tuple(path for path in (*configured, *DEFAULT_CACHE_SOURCES) if path.is_dir())
     try:
@@ -534,6 +537,12 @@ def main() -> int:
             for args.minecraft_version in args.versions:
                 with tempfile.TemporaryDirectory(prefix="jsmacros-check-") as args.game_dir:
                     command, runtime = prepare(args)
+                    if args.python_jar:
+                        if mod_metadata(args.python_jar).get("id") != "jsmacros-python":
+                            raise SmokeError("Expected a jsmacros-python companion jar")
+                        shutil.copy2(args.python_jar, runtime / "mods" / "jsmacros-python.jar")
+                        assert_unique_mod_ids(runtime / "mods")
+                        command.append("jsmacros-python")
                     subprocess.run(command, cwd=runtime, check=True)
             return 0
         if len(args.versions) != 1:

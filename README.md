@@ -57,13 +57,15 @@ See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/
 
 - **JavaScript** runs on GraalJS and is bundled in the jar.
 - **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
-- **Python** is a separate download, the `jsmacros-python-extension.jar` attached to releases. It's newer and less tested than the other two.
+- **Python** comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python). Sign in to GitHub, open the latest successful [build on `main`](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml?query=branch%3Amain), and download the `jsmacros-python` artifact. Unzip it and put the jar in `mods` next to JsMacros. Python 1.0.0 requires JsMacros 2.5.x and Java 25. Unlike Ruby, it doesn't need Fabric Language Kotlin.
+
+As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Extensions`. Extensions now come from Fabric mods, so if you used the old Python extension jar, delete it and install the Python mod instead.
 
 ## Editor autocomplete
 
 [Editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
 
-For [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) after 2.4.0, download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` for your mod version and Minecraft profile. The 2.4.0 release has no TypeScript archives. The editor setup page also has development downloads and Python stubs.
+For [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) after 2.4.0, download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` for your mod version and Minecraft profile. The 2.4.0 release has no TypeScript archives. The editor setup page also has development downloads and links to the Python stubs.
 
 ## Development
 
@@ -83,7 +85,7 @@ for profile in 26.1 26.2 26.3 26.4; do
 done
 ```
 
-Run the extension tests on their own with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`.
+Run the tests on their own with `./gradlew test`.
 
 The release jar merges all four targets. Build the four profiles above first, then:
 
@@ -91,20 +93,20 @@ The release jar merges all four targets. Build the four profiles above first, th
 ./gradlew checkUniversalJar
 ```
 
-That produces and checks `dist/universal/jsmacros-2.4.0-fabric.jar`. To run the headless smoke test against it:
+That produces and checks `dist/universal/jsmacros-2.5.0-fabric.jar`. To run the headless smoke test against it:
 
 ```sh
 ./gradlew checkUniversalCompatibility -PmcProfile=26.1 -PsmokeMinecraft=26.1.1
 ```
 
-These are build targets, not a claim that every Minecraft version has passed a client smoke test. CI runs the extension tests, packages every target, and checks the resulting artifacts on pushes and pull requests. Run `fabricRunClient` against the target you are changing for the graphical smoke test.
+These are build targets, not a claim that every Minecraft version has passed a client smoke test. CI runs the tests, packages every target, and checks the resulting artifacts on pushes and pull requests. Run `fabricRunClient` against the target you are changing for the graphical smoke test.
 
 To prepare an isolated client smoke test for a packaged jar, pass the Minecraft version to test and the jar with `--jar`; the script picks the matching profile. This example runs the universal jar on 26.1.1:
 
 ```sh
 python3 scripts/smoke-client.py \
   --minecraft-version 26.1.1 \
-  --jar dist/universal/jsmacros-2.4.0-fabric.jar \
+  --jar dist/universal/jsmacros-2.5.0-fabric.jar \
   --prepare-only
 ```
 
@@ -119,7 +121,7 @@ The docs site lives in [`website/`](website) (Astro Starlight). The API referenc
 cd website && npm install && npm run dev
 ```
 
-Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the shared Python extension jar and, starting with the next release after 2.4.0, the zip and npm-compatible `.tgz` of TypeScript headers for each profile. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
+Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the zip and npm-compatible `.tgz` of TypeScript headers for each profile. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
 
 The Modrinth project description comes from this README's player section, between `---` and `## Development`, followed by the latest stable GitHub release notes. It syncs when the README or `scripts/modrinth-description.mjs` changes on `main`, after a successful stable release, or when the description workflow is run manually. Keep those delimiters and use absolute links in the player section so they work on Modrinth too.
 

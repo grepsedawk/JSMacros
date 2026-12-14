@@ -24,20 +24,18 @@ runs:
         pattern: jars-*
         path: profile-artifacts
 
-    - name: Restore profile jars and check Python extensions match
+    - name: Restore profile jars
       shell: bash
       run: |
         set -euo pipefail
         shopt -s nullglob
-        PYTHON_JARS=()
         for PROFILE_FILE in versions/*.properties; do
           PROFILE="${PROFILE_FILE##*/}"
           PROFILE="${PROFILE%.properties}"
           DIR="profile-artifacts/jars-$PROFILE/"
           MAIN=("$DIR"jsmacros-"$PROFILE"-*-fabric.jar)
-          PYTHON=("$DIR"*python*-extension*.jar)
-          if [ "${#MAIN[@]}" -ne 1 ] || [ "${#PYTHON[@]}" -ne 1 ]; then
-            echo "::error::Expected one main jar and one Python extension jar for $PROFILE, found ${#MAIN[@]} and ${#PYTHON[@]}"
+          if [ "${#MAIN[@]}" -ne 1 ]; then
+            echo "::error::Expected one main jar for $PROFILE, found ${#MAIN[@]}"
             exit 1
           fi
           VERSION=${MAIN[0]#"${DIR}jsmacros-$PROFILE-"}
@@ -45,14 +43,8 @@ runs:
           mkdir -p dist/universal
           cp "${DIR}jsmacros-typescript-$PROFILE-$VERSION".{zip,tgz} dist/universal/
           mkdir -p "dist/$PROFILE"
-          cp "${MAIN[0]}" "${PYTHON[0]}" "dist/$PROFILE/"
-          PYTHON_JARS+=("${PYTHON[0]}")
+          cp "${MAIN[0]}" "dist/$PROFILE/"
         done
-
-        if [ "$(shasum -a 256 "${PYTHON_JARS[@]}" | cut -d ' ' -f 1 | sort -u | wc -l)" -ne 1 ]; then
-          echo "::error::The Python extension jars differ between profiles"
-          exit 1
-        fi
 
     - name: Test the client smoke harness
       shell: bash
@@ -78,8 +70,6 @@ runs:
           ARGS+=("-Pbuild_sha=$BUILD_SHA")
         fi
         ./gradlew checkUniversalJar checkUniversalCompatibility "${ARGS[@]}"
-        PYTHON_JARS=(dist/*/*python*-extension*.jar)
-        cp "${PYTHON_JARS[0]}" dist/universal/
 
     - name: Record the validated universal jar digest
       id: digest
@@ -94,6 +84,24 @@ runs:
         fi
         SHA256=$(sha256sum "${MAIN[0]}" | cut -d ' ' -f 1)
         echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+    - name: Check out JsMacros Python 1.0.0
+      uses: actions/checkout@v4
+      with:
+        repository: grepsedawk/jsmacros-python
+        ref: ed4b09286b75530b000d9e3fdc86a781aa01a35f
+        path: jsmacros-python
+        persist-credentials: false
+
+    - name: Run JavaScript and Python with the packaged mods
+      shell: bash
+      run: |
+        set -euo pipefail
+        ./gradlew -p jsmacros-python jar
+        python3 scripts/smoke-client.py --headless --minecraft-version 26.1.2 \
+          --java "$JAVA_HOME_25_X64/bin/java" \
+          --jar dist/universal/jsmacros-*-fabric.jar \
+          --python-jar jsmacros-python/build/libs/jsmacros-python-1.0.0.jar
 
     - name: Upload validated universal artifacts
       uses: actions/upload-artifact@v4

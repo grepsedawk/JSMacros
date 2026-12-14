@@ -68,8 +68,26 @@ public class GraalLanguageDefinition extends BaseLanguage<Context, GraalScriptCo
         return con;
     }
 
+    public static boolean isPythonFile(File file) {
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        String extension = name.substring(dot + 1);
+        return dot >= 0 && (extension.equalsIgnoreCase("py") || extension.equalsIgnoreCase("python"));
+    }
+
+    private static String findLanguage(File file) throws IOException {
+        if (isPythonFile(file)) {
+            if (!engine.getLanguages().containsKey("python")) {
+                throw new IllegalStateException("Python scripts require the jsmacros-python companion mod. Install jsmacros-python in mods/ and restart Minecraft.");
+            }
+            return "python";
+        }
+        return Source.findLanguage(file);
+    }
+
     @Override
     protected void exec(EventContainer<GraalScriptContext> ctx, ScriptTrigger macro, BaseEvent event) throws Exception {
+        String lang = findLanguage(ctx.getCtx().getFile());
         Map<String, Object> globals = new HashMap<>();
 
         globals.put("event", event);
@@ -82,7 +100,6 @@ public class GraalLanguageDefinition extends BaseLanguage<Context, GraalScriptCo
         }
 
         Map<String, BaseLibrary> lib = retrieveLibs(ctx.getCtx());
-        String lang = Source.findLanguage(ctx.getCtx().getFile());
         if (!engine.getLanguages().containsKey(lang)) {
             if (isJsInstalled) {
                 lang = "js";
@@ -112,6 +129,7 @@ public class GraalLanguageDefinition extends BaseLanguage<Context, GraalScriptCo
 
     @Override
     protected void exec(EventContainer<GraalScriptContext> ctx, String lang, String script, BaseEvent event) throws Exception {
+        lang = findLanguage(new File(lang.startsWith(".") ? lang : "." + lang));
         Map<String, Object> globals = new HashMap<>();
 
         globals.put("event", event);
@@ -124,7 +142,6 @@ public class GraalLanguageDefinition extends BaseLanguage<Context, GraalScriptCo
         }
 
         Map<String, BaseLibrary> lib = retrieveLibs(ctx.getCtx());
-        lang = Source.findLanguage(new File(lang.startsWith(".") ? lang : "." + lang));
         if (!engine.getLanguages().containsKey(lang)) {
             if (isJsInstalled) {
                 lang = "js";
@@ -132,7 +149,8 @@ public class GraalLanguageDefinition extends BaseLanguage<Context, GraalScriptCo
                 lang = engine.getLanguages().keySet().stream().findFirst().orElseThrow(() -> new RuntimeException("No GraalVM languages installed!"));
             }
         }
-        final Context con = buildContext(ctx.getCtx().getContainedFolder(), lang, conf.extraGraalOptions, globals, lib);
+        File currentDir = ctx.getCtx().getFile() == null ? null : ctx.getCtx().getFile().getAbsoluteFile().getParentFile();
+        final Context con = buildContext(currentDir, lang, conf.extraGraalOptions, globals, lib);
         ctx.getCtx().setContext(con);
         con.enter();
         try {

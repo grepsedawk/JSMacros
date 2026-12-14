@@ -16,10 +16,17 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 public class GraalExtension implements LanguageExtension, LibraryExtension {
 
     private static GraalLanguageDefinition languageDefinition;
+    private final CompletableFuture<Void> pythonWarmup = new CompletableFuture<>();
+
+    public CompletionStage<Void> getPythonWarmup() {
+        return pythonWarmup.minimalCompletionStage();
+    }
 
     @Override
     public String getExtensionName() {
@@ -28,10 +35,31 @@ public class GraalExtension implements LanguageExtension, LibraryExtension {
 
     @Override
     public void init(Core<?, ?> runner) {
+        if (!GraalLanguageDefinition.isJsInstalled) {
+            throw new IllegalStateException("The required JsMacros JavaScript runtime is missing");
+        }
         try {
             runner.config.addOptions("graal", GraalConfig.class);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        }
+        if (GraalLanguageDefinition.engine.getLanguages().containsKey("python")) {
+            Thread warmup = new Thread(() -> {
+                try {
+                    try (Context context = Context.newBuilder("python").engine(GraalLanguageDefinition.engine).allowAllAccess(true).build()) {
+                        context.eval("python", "import json");
+                    }
+                    pythonWarmup.complete(null);
+                } catch (Throwable e) {
+                    pythonWarmup.completeExceptionally(e);
+                    System.err.println("Failed to warm up JsMacros Python");
+                    e.printStackTrace();
+                }
+            }, "JsMacros Python warm-up");
+            warmup.setDaemon(true);
+            warmup.start();
+        } else {
+            pythonWarmup.complete(null);
         }
     }
 
@@ -43,7 +71,7 @@ public class GraalExtension implements LanguageExtension, LibraryExtension {
     @Override
     public ExtMatch extensionMatch(File fname) {
         try {
-            if (GraalLanguageDefinition.engine.getLanguages().containsKey(Source.findLanguage(fname))) {
+            if (GraalLanguageDefinition.isPythonFile(fname) || GraalLanguageDefinition.engine.getLanguages().containsKey(Source.findLanguage(fname))) {
                 if (fname.getName().contains(getExtensionName())) {
                     return ExtMatch.MATCH_WITH_NAME;
                 }
@@ -64,9 +92,12 @@ public class GraalExtension implements LanguageExtension, LibraryExtension {
     public BaseLanguage<?, ?> getLanguage(Core<?, ?> runner) {
         if (languageDefinition == null) {
             ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-            Thread.currentThread().setContextClassLoader(GraalExtension.class.getClassLoader());
-            languageDefinition = new GraalLanguageDefinition(this, runner);
-            Thread.currentThread().setContextClassLoader(classLoader);
+            try {
+                Thread.currentThread().setContextClassLoader(GraalExtension.class.getClassLoader());
+                languageDefinition = new GraalLanguageDefinition(this, runner);
+            } finally {
+                Thread.currentThread().setContextClassLoader(classLoader);
+            }
         }
         return languageDefinition;
     }

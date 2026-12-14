@@ -129,12 +129,15 @@ In the mod's settings, enable **Use external editor**. The default command is `c
 
 ## Python
 
-Download [Python stubs](/JSMacros/downloads/jsmacros-python-stubs.zip) for IDE autocomplete. They aren't a runtime package. Guard imports so GraalPy skips them:
+The Python stubs now live in [jsmacros-python](https://github.com/grepsedawk/jsmacros-python). Open the [build workflow](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml) (you need to be signed in to GitHub to download artifacts), pick the last successful run on `main`, and grab the `jsmacros-python-stubs` artifact. It holds `JsMacrosAC/` and a `README.md`. The stubs are for IDE autocomplete only, not a runtime package. Guard imports so GraalPy skips them:
 
 ```python
-if __name__ == "": from JsMacrosAC import *
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from JsMacrosAC import *
 ```
 
-That guard follows the stub README; it hasn't been verified in-game. Ruby uses the same API in snake_case, but has no headers. See [Ruby scripting](/JSMacros/languages/ruby/).
+`TYPE_CHECKING` is true for the type checker and false at runtime, so the stubs don't replace the globals JsMacros provides. Ruby uses the same API in snake_case, but has no headers. See [Ruby scripting](/JSMacros/languages/ruby/).
 
-To generate either set yourself, see [building from source](/JSMacros/project/building/#generating-the-api-docs).
+To generate the TypeScript headers yourself, see [building from source](/JSMacros/project/building/#generating-the-api-docs). The Python stub generator is in the jsmacros-python repo.

@@ -12,7 +12,6 @@ Everything lives under `.minecraft/config/jsMacros/`:
   - options.json settings and every profile's triggers
   - options.json.v3.bak written when options.json fails to load (the number is the file's version)
   - Macros/ your scripts
-  - Extensions/ language extension jars
 </FileTree>
 
 `options.json` has `core` and `client` sections, plus a `version` number. The bundled Graal extension also adds a `graal` section with `extraGraalOptions`, an empty map of option names to string values by default. You normally never open it: change settings from the hub instead, and they are written when you close the settings overlay.

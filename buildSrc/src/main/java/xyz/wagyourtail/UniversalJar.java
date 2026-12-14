@@ -27,7 +27,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 public final class UniversalJar {
-    private static final String DEPENDENCIES = "META-INF/jsmacrosdeps/";
+    private static final String DEPENDENCIES = "META-INF/jars/";
 
     private UniversalJar() {
     }
@@ -101,14 +101,18 @@ public final class UniversalJar {
         for (String name : List.of("LICENSE", "LICENSE.txt", "LICENSE_jsmacros")) {
             if (firstEntries.containsKey(name)) outerEntries.put(name, firstEntries.get(name));
         }
+        Set<String> commonJars = new HashSet<>();
         for (var entry : firstEntries.entrySet()) {
             String name = entry.getKey();
             if (name.startsWith(DEPENDENCIES) && name.endsWith(".jar")
-                    && profiles.values().stream().allMatch(jar -> Arrays.equals(entry.getValue(), jar.get(name)))) {
+                    && profiles.values().stream().allMatch(jar -> Arrays.equals(entry.getValue(), jar.get(name)))
+                    && metadata.values().stream().allMatch(mod -> nestedJars(mod).contains(Map.of("file", name)))) {
+                commonJars.add(name);
                 outerEntries.put(name, entry.getValue());
             }
         }
         List<Map<String, String>> nested = new ArrayList<>();
+        commonJars.stream().sorted().forEach(name -> nested.add(Map.of("file", name)));
         for (String profile : profiles.keySet()) {
             Map<String, Object> mod = metadata.get(profile);
             mod.put("id", implementationId(profile));
@@ -126,7 +130,8 @@ public final class UniversalJar {
             custom.put("modmenu", menu);
             mod.put("custom", custom);
             Map<String, byte[]> entries = profiles.get(profile);
-            outerEntries.keySet().stream().filter(name -> name.startsWith(DEPENDENCIES)).forEach(entries::remove);
+            commonJars.forEach(entries::remove);
+            mod.put("jars", nestedJars(mod).stream().filter(declaration -> !commonJars.contains(declaration.get("file"))).toList());
             entries.keySet().removeIf(UniversalJar::signature);
             entries.put("fabric.mod.json", json(mod));
             String name = "META-INF/jars/jsmacros-" + profile + ".jar";
@@ -162,7 +167,14 @@ public final class UniversalJar {
         }
     }
 
-    private static boolean signature(String name) {
+    private static List<Map<String, Object>> nestedJars(Map<String, Object> mod) {
+        Object declarations = mod.get("jars");
+        require(declarations == null || declarations instanceof List<?>, "Invalid nested JAR declarations");
+        if (declarations == null) return List.of();
+        return ((List<?>) declarations).stream().map(UniversalJar::object).toList();
+    }
+
+    static boolean signature(String name) {
         String upper = name.toUpperCase(Locale.ROOT);
         return upper.startsWith("META-INF/") && !upper.substring(9).contains("/")
                 && (upper.endsWith(".SF") || upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC"));

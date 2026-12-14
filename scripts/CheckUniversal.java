@@ -3,11 +3,10 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.impl.launch.knot.Knot;
 
-import java.net.URL;
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
-import java.util.jar.JarInputStream;
+import java.util.Map;
 
 public class CheckUniversal {
     public static void main(String[] args) throws Exception {
@@ -34,14 +33,31 @@ public class CheckUniversal {
         }
         checkScreen(loader, "AbstractContainerScreen", "beforeMouseClick", "onDrawSlot", "jsmacros_getSlotUnder");
         checkScreen(loader, "CreativeModeInventoryScreen", "beforeMouseClick");
-        Class<?> extension = loader.loadClass("xyz.wagyourtail.jsmacros.core.extensions.Extension");
-        Class<?> owner = loader.loadClass("xyz.wagyourtail.jsmacros.core.extensions.ExtensionLoader");
-        var resources = (Set<?>) extension.getMethod("getDependenciesInternal", Class.class, String.class)
-            .invoke(null, owner, "jsmacros.extension.json");
-        if (resources.size() < 2) throw new AssertionError("Missing bundled extensions: " + resources);
-        for (Object resource : resources) {
-            try (var jar = new JarInputStream(((URL) resource).openStream())) {
-                if (jar.getNextJarEntry() == null) throw new AssertionError("Empty extension: " + resource);
+        var providers = fabric.getEntrypoints("jsmacros", Object.class);
+        var graal = providers.stream().filter(p -> p.getClass().getName().equals("xyz.wagyourtail.jsmacros.graal.GraalExtension"))
+            .findFirst().orElseThrow();
+        if (providers.stream().noneMatch(p -> p.getClass().getName().equals("xyz.wagyourtail.jsmacros.graal.js.JsExtension"))) {
+            throw new AssertionError("Missing JsExtension jsmacros entrypoint");
+        }
+        var core = loader.loadClass("xyz.wagyourtail.jsmacros.core.Core");
+        var language = graal.getClass().getMethod("getLanguage", core).invoke(graal, (Object) null);
+        var engine = language.getClass().getField("engine").get(null);
+        var languages = (Map<?, ?>) engine.getClass().getMethod("getLanguages").invoke(engine);
+        boolean python = args.length > 3 && args[3].equals("jsmacros-python");
+        if (engine.getClass().getClassLoader() != loader || !languages.containsKey("js") ||
+            languages.containsKey("python") != python || fabric.isModLoaded("jsmacros-python") != python) {
+            throw new AssertionError("Unexpected Graal languages: " + languages.keySet());
+        }
+        var build = language.getClass().getDeclaredMethod("buildContext", File.class, String.class, Map.class, Map.class, Map.class);
+        build.setAccessible(true);
+        for (String id : languages.containsKey("python") ? List.of("js", "python") : List.of("js")) {
+            try (var context = (AutoCloseable) build.invoke(language, new File(args[0]), id, Map.of(), Map.of("answer", 42), Map.of())) {
+                String script = id.equals("js") ? "answer === 42" : "import json\njson.loads('[42]')[0] == answer";
+                var result = context.getClass().getMethod("eval", String.class, CharSequence.class).invoke(context, id, script);
+                if (!Boolean.TRUE.equals(result.getClass().getMethod("asBoolean").invoke(result))) {
+                    throw new AssertionError("Failed to evaluate " + id);
+                }
+                System.out.println("Verified " + id + " bindings");
             }
         }
         System.out.println("Verified " + implementation + " on Minecraft " + actual);

@@ -6,6 +6,7 @@ import xyz.wagyourtail.jsmacros.core.language.BaseScriptContext;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -78,6 +79,17 @@ public class LibraryRegistry {
         }
 
         return libs;
+    }
+
+    public synchronized void addLibraries(Collection<Class<? extends BaseLibrary>> classes) {
+        LibraryRegistry staged = new LibraryRegistry(runner);
+        for (Class<? extends BaseLibrary> clazz : classes) {
+            staged.addLibrary(clazz);
+        }
+        libraries.putAll(staged.libraries);
+        perExec.putAll(staged.perExec);
+        staged.perLanguage.forEach((lang, libs) -> perLanguage.computeIfAbsent(lang, key -> new LinkedHashMap<>()).putAll(libs));
+        staged.perExecLanguage.forEach((lang, libs) -> perExecLanguage.computeIfAbsent(lang, key -> new LinkedHashMap<>()).putAll(libs));
     }
 
     public synchronized void addLibrary(Class<? extends BaseLibrary> clazz) {

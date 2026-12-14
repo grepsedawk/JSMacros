@@ -22,10 +22,15 @@
     "client": [
       "xyz.wagyourtail.jsmacros.fabric.client.JsMacrosFabric"
     ],
+    "jsmacros": [
+      "xyz.wagyourtail.jsmacros.graal.GraalExtension",
+      "xyz.wagyourtail.jsmacros.graal.js.JsExtension"
+    ],
     "modmenu": [
       "xyz.wagyourtail.jsmacros.fabric.client.ModMenuEntry"
     ]
   },
+  "jars": [],
   "mixins": [
     "jsmacros-common.mixins.json",
     "jsmacros-client.mixins.json",

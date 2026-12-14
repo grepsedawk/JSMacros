@@ -7,11 +7,8 @@ import xyz.wagyourtail.jsmacros.core.Core;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.net.URL;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 public interface Extension {
@@ -36,51 +33,6 @@ public interface Extension {
     }
 
     void init(Core<?, ?> runner);
-
-    default Set<URL> getDependencies() {
-        return getDependenciesInternal(this.getClass(), "jsmacros.ext." + getExtensionName() + ".json");
-    }
-
-    static Set<URL> getDependenciesInternal(Class<?> clazz, String fname) {
-        JsonElement json;
-        try (Reader reader = new InputStreamReader(clazz.getResourceAsStream("/" + fname))) {
-            json = new JsonParser().parse(reader);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        JsonElement dependencies = json.getAsJsonObject().get("dependencies");
-        if (dependencies == null) {
-            return new HashSet<>();
-        }
-        String[] dependenciesArray;
-        if (dependencies.isJsonPrimitive()) {
-            String dependenciesString = dependencies.getAsString();
-            if (dependenciesString.equals("${dependencies}")) {
-                return new HashSet<>();
-            }
-            dependenciesArray = dependenciesString.split(" ");
-            for (int i = 0; i < dependenciesArray.length; i++) {
-                dependenciesArray[i] = "META-INF/jsmacrosdeps/" + dependenciesArray[i].trim();
-            }
-        } else if (dependencies.isJsonArray()) {
-            dependenciesArray = new String[dependencies.getAsJsonArray().size()];
-            for (int i = 0; i < dependenciesArray.length; i++) {
-                dependenciesArray[i] = dependencies.getAsJsonArray().get(i).getAsString();
-            }
-        } else {
-            throw new RuntimeException("Invalid dependencies format");
-        }
-        Set<URL> dependenciesSet = new HashSet<>();
-        for (String dependency : dependenciesArray) {
-            URL resource = clazz.getResource("/" + dependency);
-            if (resource != null) {
-                dependenciesSet.add(resource);
-            } else {
-                System.err.println("[JsMacrosExtensionManager] Could not find dependency: " + dependency);
-            }
-        }
-        return dependenciesSet;
-    }
 
     default Map<String, String> getTranslations(String lang) {
         return getTranslationsInternal(this.getClass(), "assets/jsmacros/" + getExtensionName() + "/lang/" + lang + ".json");

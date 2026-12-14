@@ -2,20 +2,57 @@ package xyz.wagyourtail.jsmacros.core.test;
 
 import org.intellij.lang.annotations.Language;
 import org.junit.jupiter.api.Test;
-import xyz.wagyourtail.jsmacros.core.Core;
-import xyz.wagyourtail.jsmacros.core.EventLockWatchdog;
-import xyz.wagyourtail.jsmacros.core.event.IEventListener;
+import org.junit.jupiter.api.io.TempDir;
+import xyz.wagyourtail.jsmacros.core.config.ScriptTrigger;
 import xyz.wagyourtail.jsmacros.core.event.impl.EventCustom;
-import xyz.wagyourtail.jsmacros.core.language.EventContainer;
 import xyz.wagyourtail.jsmacros.test.BaseTest;
 import xyz.wagyourtail.jsmacros.test.stubs.CoreInstanceCreator;
-import xyz.wagyourtail.jsmacros.test.stubs.EventRegistryStub;
-import xyz.wagyourtail.jsmacros.test.stubs.ProfileStub;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PyTest extends BaseTest {
+    @TempDir
+    Path directory;
+
+    @Language("py")
+    private static final String PYTHON_ONLY_SCRIPT = """
+            values = [n * 2 for n in range(3)]
+            event.putString('test', str(values))
+            """;
+
+    @Test
+    public void aliasesExecutePythonWithAndWithoutAFakeFile() throws Exception {
+        var core = CoreInstanceCreator.core;
+        for (String language : LanguageAvailabilityTest.PYTHON_ALIASES) {
+            for (File fakeFile : new File[]{null, new File("script.py")}) {
+                var event = new EventCustom(core, "test");
+                var completed = new CompletableFuture<Void>();
+                core.exec(language, PYTHON_ONLY_SCRIPT, fakeFile, event,
+                        () -> completed.complete(null), completed::completeExceptionally);
+                completed.get(15, TimeUnit.SECONDS);
+                assertEquals("[0, 2, 4]", event.getString("test"), language);
+            }
+        }
+    }
+
+    @Test
+    public void uppercasePythonFilesExecutePython() throws Exception {
+        var core = CoreInstanceCreator.core;
+        Path file = Files.writeString(directory.resolve("script.PY"), PYTHON_ONLY_SCRIPT);
+        var event = new EventCustom(core, "test");
+        var completed = new CompletableFuture<Void>();
+        var trigger = new ScriptTrigger(ScriptTrigger.TriggerType.EVENT, "test", file, true, false);
+        core.exec(trigger, event, () -> completed.complete(null), completed::completeExceptionally);
+        completed.get(15, TimeUnit.SECONDS);
+        assertEquals("[0, 2, 4]", event.getString("test"));
+    }
 
     @Override
     public String getLang() {
@@ -25,6 +62,9 @@ public class PyTest extends BaseTest {
     @Language("py")
     private final String TEST_SCRIPT = """
             import json
+            import java
+            Test = java.type('xyz.wagyourtail.jsmacros.test.BaseTest')
+            tasks = context.getCtx().tasks
             order = []
             
             def a():
@@ -33,20 +73,23 @@ public class PyTest extends BaseTest {
                 event.putString("test", json.dumps(order))
             
             JavaWrapper.methodToJavaAsync(5, a).run()
-            
+            Test.awaitQueuedTasks(tasks, 2)
+
             def b():
                 order.append(2)
                 print(2)
                 event.putString("test", json.dumps(order))
             
             JavaWrapper.methodToJavaAsync(5, b).run()
-            
+            Test.awaitQueuedTasks(tasks, 3)
+
             def c():
                 order.append(3)
                 print(3)
                 event.putString("test", json.dumps(order))
             
             JavaWrapper.methodToJavaAsync(6, c).run()
+            Test.awaitQueuedTasks(tasks, 4)
             order.append(0)
             print(0)
             JavaWrapper.deferCurrentTask(-2) # change priority of this thread from 5 -> 3
@@ -100,7 +143,7 @@ public class PyTest extends BaseTest {
 
     @Test
     public void test2() throws InterruptedException {
-        EventCustom custom = runTestScript(TEST_SCRIPT_2, 5000);
+        EventCustom custom = runTestScript(TEST_SCRIPT_2);
         assertEquals("[0, 100, 200, 300, 400]", custom.getString("aSteps"));
         assertEquals("[0, 110, 220, 330, 440]", custom.getString("bSteps"));
         assertEquals(11, custom.getString("test").split(",").length);

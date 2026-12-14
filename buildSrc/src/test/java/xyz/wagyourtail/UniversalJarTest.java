@@ -16,9 +16,9 @@ import java.util.TreeMap;
 
 public final class UniversalJarTest {
     private static final String VERSION = "2.4.0";
-    private static final String GRAAL = "META-INF/jsmacrosdeps/jsmacros-graal-extension.jar";
-    private static final String JS = "META-INF/jsmacrosdeps/jsmacros-js-extension.jar";
-    private static final String PRIVATE = "META-INF/jsmacrosdeps/profile.jar";
+    private static final String GRAAL = "META-INF/jars/jsmacros-graal-extension.jar";
+    private static final String JS = "META-INF/jars/jsmacros-js-extension.jar";
+    private static final String PRIVATE = "META-INF/jars/profile.jar";
     private static final Map<String, List<String>> VERSIONS = Map.of(
             "26.1", List.of("26.1", "26.1.1", "26.1.2"), "26.2", List.of("26.2"));
 
@@ -26,6 +26,7 @@ public final class UniversalJarTest {
         if (args.length != 1) throw new IllegalArgumentException("Supply a scratch directory for test fixtures");
         Path directory = Files.createTempDirectory(Path.of(args[0]), "universal-jar-test-");
         try {
+            nestedLibrary(directory);
             packaging(directory);
             validation(directory);
             System.out.println("UniversalJar behavioral tests passed");
@@ -34,6 +35,22 @@ public final class UniversalJarTest {
                 for (Path path : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
             }
         }
+    }
+
+    private static void nestedLibrary(Path directory) throws Exception {
+        File source = directory.resolve("library.jar").toFile();
+        File target = directory.resolve("nested/library.jar").toFile();
+        Files.write(source.toPath(), UniversalJar.zip(Map.of("example.class", new byte[]{1}, "META-INF/TEST.SF", new byte[]{2})));
+        NestedJar.wrap(source, "org_graalvm_js_js_language", "24.0.1", target);
+        Map<String, byte[]> entries = UniversalJar.unzip(Files.readAllBytes(target.toPath()));
+        equal("org_graalvm_js_js_language", metadata(entries).get("id"));
+        equal("24.0.1", metadata(entries).get("version"));
+        check(entries.containsKey("example.class") && !entries.containsKey("META-INF/TEST.SF"), "Nested library content or signatures incorrect");
+        byte[] first = Files.readAllBytes(target.toPath());
+        NestedJar.wrap(source, "org_graalvm_js_js_language", "24.0.1", target);
+        check(Arrays.equals(first, Files.readAllBytes(target.toPath())), "Nested library is not reproducible");
+        reject(() -> NestedJar.wrap(source, "Invalid.ID", "24.0.1", target), "Invalid Fabric mod ID");
+        reject(() -> NestedJar.wrap(target, "org_graalvm_js_js_language", "24.0.1", source), "Already a Fabric mod");
     }
 
     private static void packaging(Path directory) throws Exception {
@@ -58,7 +75,7 @@ public final class UniversalJarTest {
         equal(Map.of("16", "assets/jsmacros/icon.png"), metadata.get("icon"));
         equal(Map.of("modmenu", Map.of("links", Map.of("test", "https://example.invalid"))), metadata.get("custom"));
         List<?> jars = (List<?>) metadata.get("jars");
-        equal(2, jars.size());
+        equal(5, jars.size());
         for (String profile : List.of("26.1", "26.2")) {
             String name = "META-INF/jars/jsmacros-" + profile + ".jar";
             check(jars.contains(Map.of("file", name)), "Missing nested implementation declaration");
@@ -71,8 +88,8 @@ public final class UniversalJarTest {
             equal(Map.of("main", List.of("example.Main"), "client", List.of("example.Main")), mod.get("entrypoints"));
             equal(List.of("example.mixins.json"), mod.get("mixins"));
             equal("example.accesswidener", mod.get("accessWidener"));
-            equal(List.of(Map.of("file", "META-INF/jars/fabric-module.jar")), mod.get("jars"));
-            check(nested.containsKey("META-INF/jars/fabric-module.jar"), "Fabric module was removed");
+            equal(List.of(Map.of("file", PRIVATE)), mod.get("jars"));
+            check(!nested.containsKey("META-INF/jars/fabric-module.jar"), "Shared Fabric module remains duplicated");
             check(nested.containsKey("example/Main.class") && nested.containsKey("example/Menu.class"), "Implementation classes missing");
             check(!nested.containsKey(GRAAL) && !nested.containsKey(JS), "Shared extension remains duplicated");
             check(nested.containsKey(PRIVATE), "Profile-specific dependency missing");
@@ -86,6 +103,7 @@ public final class UniversalJarTest {
             for (Object declaration : jars) {
                 String name = (String) UniversalJar.object(declaration).get("file");
                 Map<String, byte[]> nested = UniversalJar.unzip(outer.get(name));
+                if (!name.startsWith("META-INF/jars/jsmacros-26")) continue;
                 List<?> supported = (List<?>) UniversalJar.object(metadata(nested).get("depends")).get("minecraft");
                 if (supported.contains(minecraft)) active.add(nested);
             }
@@ -162,7 +180,7 @@ public final class UniversalJarTest {
             mod.put("depends", Map.of("minecraft", VERSIONS.get(profile), "fabricloader", profile.equals("26.1") ? ">=0.18.4" : ">=0.19.0"));
             mod.put("mixins", List.of("example.mixins.json"));
             mod.put("accessWidener", "example.accesswidener");
-            mod.put("jars", List.of(Map.of("file", "META-INF/jars/fabric-module.jar")));
+            mod.put("jars", List.of(Map.of("file", "META-INF/jars/fabric-module.jar"), Map.of("file", GRAAL), Map.of("file", JS), Map.of("file", PRIVATE)));
             mod.put("custom", Map.of("modmenu", Map.of("links", Map.of("test", "https://example.invalid"))));
             entries.put("fabric.mod.json", UniversalJar.json(mod));
             entries.put("example/Main.class", profile.getBytes(java.nio.charset.StandardCharsets.UTF_8));

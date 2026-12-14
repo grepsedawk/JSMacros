@@ -1,38 +1,29 @@
 ---
 title: Python
-description: Add Python scripting through the GraalPy extension jar, and what is and is not verified about it.
+description: Install the JsMacros Python mod and write macros as .py files.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Untested end to end">
-The Python extension builds, ships in releases and is detected at startup, but nobody has confirmed here that a `.py` macro runs correctly in game. Treat this page as setup instructions for something experimental.
+<Aside type="caution" title="Newer and less tested">
+Python is the youngest language here. Running `.py` macros end to end in game is less tested than JavaScript and Ruby, so expect rough edges.
 </Aside>
 
-Python runs on GraalPy, the same Graal engine that runs JavaScript, delivered as an optional extension jar. It is not bundled in the mod because it is large (124,493,015 bytes, about 124.5 MB, in release 2.3.0).
+Python support is a separate Fabric mod, [jsmacros-python](https://github.com/grepsedawk/jsmacros-python). It is MIT licensed, built with Kotlin, and only packages GraalPy. It has no entrypoint of its own: the Graal extension in JsMacros finds the runtime automatically. Before 2.5.0 Python was a jar you dropped in `config/jsMacros/Extensions/`. That folder isn't read anymore.
 
 ## Install
 
-<Steps>
+Python mod 1.0.0 needs JsMacros 2.5.x and Java 25. It doesn't need Fabric Language Kotlin or any other mod.
 
-1. Download `jsmacros-python-extension.jar` from the [latest GitHub release](https://github.com/grepsedawk/JSMacros/releases). It is attached next to the mod jar. It is only on GitHub, not Modrinth (the Modrinth versions list only the mod jar).
-2. Put it in `config/jsMacros/Extensions/` (create the folder if it does not exist; JsMacros creates it on first launch).
-3. Restart the game. On each launch the loader unpacks the extension's bundled runtime jars into `config/jsMacros/Extensions/tmp/`, so expect that folder to be large.
+Downloads come from the [build workflow](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml) in the jsmacros-python repo. Sign in to GitHub, open the last successful run on `main`, and download the `jsmacros-python` artifact (GitHub zips it, so unzip to get the jar). Put the jar in `mods/` next to the JsMacros jar. It's large because it bundles GraalPy.
 
-</Steps>
-
-It goes in `Extensions/`, not `mods/`. The jar has no `fabric.mod.json`, so Fabric ignores it. JsMacros finds it by scanning the `Extensions` folder and loading its `ServiceLoader` entry (see [extensions](/JSMacros/reference/extensions/)). The jar's version (GraalPy 24.0.1) matches the GraalJS version in the same release.
+If you still have `jsmacros-python-extension.jar` in `config/jsMacros/Extensions/`, delete it. JsMacros 2.5.0 ignores it.
 
 ## Scripts
 
-Files ending in `.py` go in `config/jsMacros/Macros/` like any other script. The core Graal extension picks the language for a file from its extension, and it only claims `.py` files when the Python runtime is present, which is why the jar has to be installed first. The libraries, `event`, `file` and `context` are bound as globals, the same as in JavaScript.
+Files ending in `.py` go in `config/jsMacros/Macros/` like any other script. Add one in the [macro hub](/JSMacros/start/hub/) and attach a trigger the same way you would a `.js` file. The libraries, `event`, `file` and `context` are bound as globals, the same as in JavaScript.
 
-What the Python side of the code does, from the source:
-
-- A background thread starts Python once at launch to warm it up (it prints `py pre-loaded.`).
-- `JavaWrapper.methodToJava` is the Graal one, shared with JavaScript, so a Python function should be passable as a callback the same way. I have not run it.
-
-Like this, if it works:
+Use `JavaWrapper.methodToJava` to pass a Python function to `JsMacros.once`, just like in JavaScript:
 
 ```python
 def on_tick(event, context):
@@ -43,4 +34,4 @@ JsMacros.once("Tick", JavaWrapper.methodToJava(on_tick))
 
 ## IDE stubs
 
-Autocomplete for Python comes from a separate stub package, covered on [editor setup](/JSMacros/languages/editor-setup/#python). It is for the editor only.
+Autocomplete comes from the `jsmacros-python-stubs` artifact of the same workflow run (it holds `JsMacrosAC/` and a `README.md`). Setup is on [editor setup](/JSMacros/languages/editor-setup/#python). It is for the editor only.
