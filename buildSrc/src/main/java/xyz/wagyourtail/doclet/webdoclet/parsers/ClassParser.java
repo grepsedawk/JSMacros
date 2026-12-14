@@ -102,9 +102,6 @@ public class ClassParser {
 
     public String genXML() {
         return "<!DOCTYPE html>\n" + new XMLBuilder("html").append(
-                new XMLBuilder("head").append(
-                        new XMLBuilder("link", true, true).addStringOption("rel", "stylesheet").addStringOption("href", getUpDir(1) + "classContent.css")
-                ),
                 new XMLBuilder("body").append(
                         new XMLBuilder("header").append(
                                 new XMLBuilder("a").addStringOption("href", getUpDir(1)).append(
