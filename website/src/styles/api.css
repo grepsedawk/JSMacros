@@ -13,16 +13,12 @@
 	word-break: break-all;
 }
 
-.api-kind,
-.api-version {
+.api-kind {
 	border-radius: 999px;
 	padding: 0.1rem 0.6rem;
 	font-weight: 600;
 	font-size: var(--sl-text-xs);
 	letter-spacing: 0.02em;
-}
-
-.api-kind {
 	background: var(--sl-color-gray-6);
 	color: var(--sl-color-gray-2);
 }
@@ -35,11 +31,6 @@
 .api-kind-event {
 	background: var(--jsm-blue-low);
 	color: var(--jsm-blue);
-}
-
-.api-version {
-	border: 1px solid var(--sl-color-gray-5);
-	color: var(--sl-color-gray-3);
 }
 
 .api-hint {
