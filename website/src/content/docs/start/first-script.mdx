@@ -9,7 +9,7 @@ A script is a file in `config/jsMacros/Macros/`. The mod does nothing with it un
 
 ## Write it
 
-Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` for JavaScript or `toggle.rb` for [Ruby](/JSMacros/languages/ruby/) (if you leave off the extension, the mod adds the default one for your highest priority language). Then press Edit to open the built-in editor and paste this in, like so:
+Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` for JavaScript, `toggle.rb` for [Ruby](/JSMacros/languages/ruby/), `toggle.py` for [Python](/JSMacros/languages/python/), or `toggle.rs` for [Rust](/JSMacros/languages/rust/) (if you leave off the extension, the mod adds the default one for your highest-priority language). Then press Edit to open the built-in editor and paste this in:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -36,6 +36,36 @@ while GlobalVars.get_boolean(name)
 end
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+name = "ToggleScript"
+enabled = GlobalVars.toggleBoolean(name)
+Chat.log(name + (" enabled" if enabled else " disabled"))
+
+while GlobalVars.getBoolean(name):
+    Chat.log("do stuff here...")
+    Client.waitTick(20)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let name = "ToggleScript";
+    let enabled = GlobalVars::toggle_boolean(name).unwrap_or(false);
+    Chat::log(format!(
+        "{name} {}",
+        if enabled { "enabled" } else { "disabled" }
+    ));
+
+    while GlobalVars::get_boolean(name).unwrap_or(false) {
+        Chat::log("do stuff here...");
+        Client::wait_tick(20);
+    }
+}
+```
+  </TabItem>
 </Tabs>
 
 Save with the Save button or `Ctrl+S`.
@@ -52,7 +82,7 @@ The first call flips a named boolean in [GlobalVars](/JSMacros/api/xyz/wagyourta
 
 </Steps>
 
-The small square buttons next to the key choose when it fires (rising, falling or both, matching the `KEY_RISING`, `KEY_FALLING` and `KEY_BOTH` trigger types) and whether the script is joined. Leave both alone for now.
+The small square buttons next to the key choose when it fires (rising, falling, or both, matching the `KEY_RISING`, `KEY_FALLING`, and `KEY_BOTH` trigger types) and whether the script is joined. Leave both alone for now.
 
 <Aside type="caution">
 By default, Key events are not delivered while any screen is open, including the inventory and the hub itself. That is the `disableKeyWhenScreenOpen` setting (Settings, General), which defaults to on. Close the hub before testing the key. Scripts that press keys with the [KeyBind](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FKeyBind/) library still work with a screen open.
@@ -64,4 +94,4 @@ The Run button at the top right of the list opens the file picker and runs the f
 
 ## Binding to an event instead
 
-Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick` and so on). The event data is available inside the script as `event`. [Events and triggers](/JSMacros/guides/events/) covers which fields each one has.
+Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick`, and so on). The event data is available inside the script as `event` (`Java::root("event")` in Rust). [Events and triggers](/JSMacros/guides/events/) covers which fields each one has. For Rust `.rs` scripts, avoid binding directly to high-frequency events like `Tick`; register a listener in code instead.

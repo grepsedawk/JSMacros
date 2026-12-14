@@ -1,6 +1,6 @@
 ---
 title: Install
-description: Download the single JsMacros jar, drop it in mods, and optionally add the Python or Ruby companion mods.
+description: Download the single JsMacros jar, drop it in mods, and optionally add the Ruby, Python, or Rust companion mods.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
@@ -36,16 +36,17 @@ The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `conf
 
 ## Languages
 
-JavaScript comes with the mod. Python and Ruby are companion Fabric mods that go in `mods/` next to it:
+JavaScript comes with the mod. Ruby, Python, and Rust are companion Fabric mods that go in `mods/` next to it:
 
-- **Python**: [jsmacros-python](https://github.com/grepsedawk/jsmacros-python), a Fabric mod (MIT) that packages GraalPy, from its [GitHub Actions build](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml) (sign in, last successful run on `main`). It needs JsMacros 2.5.x and Java 25. It's newer and less tested than JavaScript and Ruby. See [Python](/JSMacros/languages/python/).
-- **Ruby**: a separate Fabric mod, [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), goes in `mods/`. It needs `fabric-language-kotlin`. See [Ruby](/JSMacros/languages/ruby/).
+- **Ruby**: [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) on Modrinth or [GitHub Releases](https://github.com/grepsedawk/jsmacros-ruby/releases), which needs [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin). See [Ruby](/JSMacros/languages/ruby/).
+- **Python**: [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) `1.0.0` (mod code is MIT, bundled GraalPy components carry UPL and GPLv2+CE; Modrinth listing submitted, awaiting review), with dev builds on [GitHub Actions](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml). It requires JsMacros `2.5.x`, Java `25`, and Fabric Loader `0.19.3+`, and does not need Fabric Language Kotlin. See [Python](/JSMacros/languages/python/).
+- **Rust**: [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.1.0`, MIT, early stage; Modrinth listing submitted, awaiting review), downloaded as the `jsmacros-rust` artifact from its [GitHub Actions workflow](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml). It requires JsMacros `2.4+` and `rustc` `1.80+` on the Minecraft launcher's `PATH`. See [Rust](/JSMacros/languages/rust/).
 
 Starting with 2.5.0, extensions are only loaded from Fabric mods. Jars in `config/jsMacros/Extensions/` are ignored, so delete the old `jsmacros-python-extension.jar` if you have it. The [extensions reference](/JSMacros/reference/extensions/) has the details.
 
 ## Editor autocomplete
 
-[Editor setup](/JSMacros/languages/editor-setup/) has TypeScript headers for JavaScript autocomplete and TypeScript scripts. Starting with the next release after 2.4.0, GitHub releases will include a zip and npm-compatible `.tgz` for each Minecraft profile. These are editor files, not mods: choose the profile for your Minecraft version, and match the mod version too. Release 2.4.0 has no TypeScript archives.
+[Editor setup](/JSMacros/languages/editor-setup/) has TypeScript headers for JavaScript autocomplete and TypeScript scripts, plus Python IDE stubs. Starting with 2.5.0, GitHub releases include a zip and npm-compatible `.tgz` for each Minecraft profile. These are editor files, not mods: choose the profile for your Minecraft version, and match the mod version too. Release 2.4.0 has no TypeScript archives.
 
 ## Updating
 

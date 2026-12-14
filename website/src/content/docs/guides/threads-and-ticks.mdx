@@ -31,13 +31,35 @@ while Player.get_player.is_on_fire
 end
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+while Player.getPlayer().isOnFire():
+    Client.waitTick()
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    while Java::root("Player")
+        .call("getPlayer", &[])
+        .call("isOnFire", &[])
+        .as_bool()
+        .unwrap_or(false)
+    {
+        Client::wait_tick(1);
+    }
+}
+```
+  </TabItem>
 </Tabs>
 
-Both calls throw if the script is stopped while it waits. You normally never catch that, the script just ends.
+Both calls throw if the script is stopped while it waits in JavaScript, Ruby, or Python (Rust stops the child process forcibly instead). You normally never catch that, so the script just ends.
 
-### One thing at a time (JavaScript)
+### One thing at a time (JavaScript and Python)
 
-GraalJS can only run one thread of a script's code at a time. The script body and your callbacks take turns, and a turn only changes hands when something waits, such as `Client.waitTick`, `Time.sleep` or the end of a callback. So two callbacks of the same script never run at the same moment, and you don't need locks around plain variables. A callback that never returns or waits will starve everything else in that script, including its own main body.
+Graal only lets one thread enter a script's context at a time. The script body and your callbacks take turns, and a turn only changes hands when something waits, such as `Client.waitTick`, `Time.sleep`, or the end of a callback. Two callbacks of the same script never run at the same moment, so you don't need locks around plain variables, while a callback that never returns or waits will starve everything else in that script. By contrast, Rust callbacks run concurrently on worker threads in the child process, so shared state needs synchronization such as `Arc<Mutex<...>>`.
 
 ## The main thread
 
@@ -59,6 +81,28 @@ def on_main_thread
   Chat.log("on the main thread")
 end
 Client.run_on_main_thread(JavaWrapper.method_to_java(method(:on_main_thread)))
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+def on_main_thread():
+    Chat.log("on the main thread")
+
+Client.runOnMainThread(JavaWrapper.methodToJava(on_main_thread))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let (cb, listener) = JsMacros::wrap(|_| {
+        Chat::log("on the main thread");
+        Value::Null
+    });
+    Java::root("Client").call("runOnMainThread", &[cb, true.into(), 1000i64.into()]);
+    listener.off();
+}
 ```
   </TabItem>
 </Tabs>
@@ -99,9 +143,28 @@ GlobalVars.increment_and_get_int("kills")
 kills = GlobalVars.get_int("kills")
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+GlobalVars.putInt("kills", 0)
+GlobalVars.incrementAndGetInt("kills")
+kills = GlobalVars.getInt("kills")
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    GlobalVars::put_int("kills", 0);
+    jsmacros::api::GlobalVars::increment_and_get_int("kills");
+    let kills = GlobalVars::get_int("kills").unwrap_or(0);
+    Chat::log(format!("kills: {kills}"));
+}
+```
+  </TabItem>
 </Tabs>
 
-There are typed put and get pairs for `Int`, `String`, `Double` and `Boolean`, plus `putObject` and `getObject`. `getType(name)` tells you what is stored, `toggleBoolean(name)` flips a boolean (creating it as `true` if it was missing) and returns the new value, and `remove(name)` deletes a key. A typed getter returns `null` if the key holds a different type.
+There are typed put and get pairs for `Int`, `String`, `Double`, and `Boolean`, plus `putObject` and `getObject`. `getType(name)` tells you what is stored, `toggleBoolean(name)` flips a boolean (creating it as `true` if it was missing) and returns the new value, and `remove(name)` deletes a key. A typed getter returns `null` (`nil` in Ruby, `None` in Python or Rust) if the key holds a different type.
 
 Objects defined in your own script, like a plain JavaScript object, can't be stored with `putObject` because they belong to that script's engine. Java objects can.
 
@@ -109,12 +172,12 @@ The values live only in memory. A script that wants something to survive a resta
 
 ## Stopping scripts
 
-A script ends when its code reaches the end, unless it is holding wrapped callbacks. Once you've created a callback with `JavaWrapper.methodToJava`, the context stays open so the callback can be called later. That is how a script with `JsMacros.on` keeps listening after its last line.
+A script ends when its code reaches the end, unless it is holding wrapped callbacks (in Rust, the process stays open only while `JsMacros::run()` blocks on active handlers). Once you've created a callback with `JavaWrapper.methodToJava`, the context stays open so the callback can be called later. That is how a script with `JsMacros.on` keeps listening after its last line.
 
 To stop one:
 
 - In the hub, press the Running button at the bottom left and press the X on the script's row. That closes the script. For a service, use the service's Running button instead so its stop handlers run (see [services](/JSMacros/guides/services/)).
 - From code, `JavaWrapper.stop()` closes the current script.
-- Closing a script interrupts its threads, which is why a pending `Client.waitTick` or `Time.sleep` throws and the script unwinds.
+- Closing a script interrupts its threads (which is why a pending `Client.waitTick` or `Time.sleep` throws and the script unwinds) or, in Rust, kills the child process and releases its listeners.
 
 [`JsMacros.getOpenContexts()`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) lists the running scripts. Each one is a [`BaseScriptContext`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/language/BaseScriptContext/) with a `closeContext()` method, which is the same thing the X button calls.

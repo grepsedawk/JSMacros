@@ -36,9 +36,37 @@ file.write(count.to_s)
 Chat.log("this script has run #{count} times")
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+save_file = FS.open("count.txt")
+count = 0
+if FS.exists("count.txt"):
+    count = int(save_file.read().strip() or "0")
+count += 1
+save_file.write(str(count))
+Chat.log(f"this script has run {count} times")
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let file = jsmacros::api::FS::open("count.txt");
+    let mut count = 0i32;
+    if jsmacros::api::FS::exists("count.txt").as_bool().unwrap_or(false) {
+        let raw = file.call("read", &[]);
+        count = raw.as_str().unwrap_or("0").trim().parse().unwrap_or(0);
+    }
+    count += 1;
+    file.call("write", &[count.to_string().into()]);
+    Chat::log(format!("this script has run {count} times"));
+}
+```
+  </TabItem>
 </Tabs>
 
-`write` replaces the whole file (it creates the file if it is missing, but not missing folders), `append` adds to the end, and `read` returns the contents as a string. Text is UTF-8 unless you pass a charset as a second argument to `FS.open`. There are byte versions too: `readBytes`, and `write` and `append` accept a byte array. For big files, `readLines()` gives an iterator you should `close()` when done.
+`write` replaces the whole file (it creates the file if it is missing, but not missing folders), `append` adds to the end, and `read` returns the contents as a string. Text is UTF-8 unless you pass a charset as a second argument to `FS.open`. There are byte versions too: `readBytes`, and `write` and `append` accept a byte array. For big files, `readLines()` gives an iterator you should `close()` when done. Python and Rust scripts can also use their own standard file APIs (`pathlib`/`open` in Python, and `std::fs` in Rust, where the working directory is the `.rs` script's parent folder).
 
 The rest of the FS library handles the filesystem around the file:
 
@@ -51,7 +79,7 @@ The rest of the FS library handles the filesystem around the file:
 
 ### JSON
 
-JavaScript has JSON built in. In Ruby, load the bundled `json` library with `require 'json'`:
+JavaScript has JSON built in, and Python uses its standard-library `json` module. In Ruby, load the bundled `json` library with `require 'json'`. Rust scripts compile with `rustc` and the standard library only (no Cargo crates like `serde_json`), so storing simple values with `FS` or `std::fs` is easiest without extra dependencies:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -72,11 +100,42 @@ settings["runs"] = (settings["runs"] || 0) + 1
 save.write(JSON.pretty_generate(settings))
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+import json
+
+save = FS.open("settings.json")
+settings = json.loads(save.read()) if FS.exists("settings.json") else {"greeting": "hi"}
+settings["runs"] = settings.get("runs", 0) + 1
+save.write(json.dumps(settings, indent=2))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+fn main() {
+    let save = jsmacros::api::FS::open("settings.txt");
+    let runs: i32 = if jsmacros::api::FS::exists("settings.txt")
+        .as_bool()
+        .unwrap_or(false)
+    {
+        save.call("read", &[])
+            .as_str()
+            .unwrap_or("0")
+            .trim()
+            .parse()
+            .unwrap_or(0)
+    } else {
+        0
+    } + 1;
+    save.call("write", &[runs.to_string().into()]);
+}
+```
+  </TabItem>
 </Tabs>
 
 ## HTTP
 
-`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode` and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail:
+`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode`, and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail (or use `try_call` in Rust):
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -103,15 +162,48 @@ rescue => e
 end
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+import json
+
+try:
+    res = Request.get("https://api.example.com/status", {"Accept": "application/json"})
+    data = json.loads(res.text())
+    Chat.log("status: " + str(data["state"]))
+except Exception as e:
+    Chat.log("request failed: " + str(e))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let headers = Java::class("java.util.HashMap").new(&[]);
+    headers.call("put", &["Accept".into(), "application/json".into()]);
+
+    match Java::root("Request").try_call(
+        "get",
+        &["https://api.example.com/status".into(), headers],
+    ) {
+        Ok(res) => {
+            let body = res.call("text", &[]);
+            Chat::log(format!("response: {}", body.as_str().unwrap_or("")));
+        }
+        Err(err) => Chat::log(format!("request failed: {err}")),
+    }
+}
+```
+  </TabItem>
 </Tabs>
 
-(Replace `api.example.com` with a real API, that one is a placeholder.) `Response.json()` is deprecated and returns nothing useful; parse `text()` yourself.
+(Replace `api.example.com` with a real API; that one is a placeholder.) `Response.json()` is deprecated and returns nothing useful; parse `text()` yourself.
 
-For other methods or more control, `Request.create(url)` gives an [HTTPRequest](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest/) you can add headers to and send with `get()`, `post(data)`, `put(data)` or `send(method, data)`. It also has `setConnectTimeout` and `setReadTimeout`, but the request code never applies them to the connection, so don't count on them to stop a request that hangs.
+For other methods or more control, `Request.create(url)` gives an [HTTPRequest](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest/) you can add headers to and send with `get()`, `post(data)`, `put(data)`, or `send(method, data)`. It also has `setConnectTimeout` and `setReadTimeout`, but the request code never applies them to the connection, so don't count on them to stop a request that hangs.
 
 ### Websockets
 
-`Request.createWS(url)` returns a [Websocket](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/Websocket/). Assign callbacks to its `onConnect`, `onTextMessage`, `onDisconnect`, `onError` and `onFrame` fields, then call `connect()`. The callbacks need `JavaWrapper.methodToJava`, same as other listeners:
+`Request.createWS(url)` returns a [Websocket](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/Websocket/). Assign callbacks to its `onConnect`, `onTextMessage`, `onDisconnect`, `onError`, and `onFrame` fields, then call `connect()`. The callbacks need `JavaWrapper.methodToJava` (`JsMacros::wrap` in Rust), same as other listeners:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -140,6 +232,43 @@ ws.onConnect = JavaWrapper.method_to_java(on_connect.method(:call))
 ws.connect
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+ws = Request.createWS("wss://echo.example.com")
+
+def on_text_message(socket, text):
+    Chat.log("got: " + text)
+
+def on_connect(socket, headers):
+    ws.sendText("hello")
+
+ws.onTextMessage = JavaWrapper.methodToJava(on_text_message)
+ws.onConnect = JavaWrapper.methodToJava(on_connect)
+ws.connect()
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let ws = jsmacros::api::Request::create_ws("wss://echo.example.com");
+    let ws_connect = ws.clone();
+    let (on_msg, _msg_listener) = JsMacros::wrap(|args| {
+        Chat::log(format!("got: {}", args[1].as_str().unwrap_or("")));
+        Value::Null
+    });
+    let (on_connect, _conn_listener) = JsMacros::wrap(move |_| {
+        ws_connect.call("sendText", &["hello".into()]);
+        Value::Null
+    });
+    ws.set("onTextMessage", on_msg);
+    ws.set("onConnect", on_connect);
+    ws.call("connect", &[]);
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
 When you are done, `ws.close()`. Callbacks only fire while the script that created the socket is still alive, so use a [service](/JSMacros/guides/services/) for a long-lived connection.
@@ -147,7 +276,7 @@ When you are done, `ws.close()`. Callbacks only fire while the script that creat
 ## What scripts can do
 
 <Aside type="caution" title="Read scripts from strangers before you run them">
-FS is not sandboxed. The path is resolved against the script's folder with nothing checking where it ends up, so an absolute path or `..` reaches anywhere your user account can: `FS.open("../../saves/...")`, your home folder, other programs' files. Request has no allowlist, so a script can send anything it can read to any host. And scripts are not limited to these libraries anyway, since the Reflection library and the language's own Java access give them the whole JVM.
+FS is not sandboxed. The path is resolved against the script's folder with nothing checking where it ends up, so an absolute path or `..` reaches anywhere your user account can: `FS.open("../../saves/...")`, your home folder, and other programs' files. Request has no allowlist, so a script can send anything it can read to any host. And scripts are not limited to these libraries anyway, since Reflection, Java access, and Rust binaries give them full access to the JVM and OS account.
 </Aside>
 
-Install scripts the way you would install any program you downloaded: from people you trust, after reading them. Look for `FS.`, `Request.`, `Reflection.` and `Java.type` first.
+Install scripts the way you would install any program you downloaded: from people you trust, after reading them. Look for `FS.`, `Request.`, `Reflection.`, and `Java.type` first.

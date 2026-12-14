@@ -42,9 +42,31 @@
 
 .card {
 	border-radius: 0.75rem;
-	transition: border-color 120ms ease, transform 120ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.card {
+		transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+	}
+
+	.card:hover {
+		transform: translateY(-2px);
+	}
 }
 
 .card:hover {
 	border-color: var(--sl-color-accent);
+	box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	padding: 0.55rem 0.85rem;
+}
+
+.sl-markdown-content thead th:not(:where(.not-content *)) {
+	border-bottom: 2px solid color-mix(in srgb, var(--sl-color-accent) 45%, var(--sl-color-gray-5));
+}
+
+.sl-markdown-content tbody tr:hover td:not(:where(.not-content *)) {
+	background-color: color-mix(in srgb, var(--sl-color-gray-6) 35%, transparent);
 }

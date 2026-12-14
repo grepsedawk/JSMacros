@@ -19,7 +19,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'JsMacros 26+',
-			description: 'Script Minecraft with JavaScript, Ruby or Python. A maintained fork of JsMacros for current Fabric versions.',
+			description: 'Script Minecraft with JavaScript, Ruby, Python, or Rust. A maintained fork of JsMacros for current Fabric versions.',
 			logo: { src: './src/assets/logo.png', alt: 'JsMacros 26+' },
 			favicon: '/favicon.png',
 			social: [
@@ -57,6 +57,7 @@ export default defineConfig({
 						{ label: 'JavaScript', slug: 'languages/javascript' },
 						{ label: 'Ruby', slug: 'languages/ruby' },
 						{ label: 'Python', slug: 'languages/python' },
+						{ label: 'Rust', slug: 'languages/rust' },
 						{ label: 'Editor setup and typings', slug: 'languages/editor-setup' },
 					],
 				},

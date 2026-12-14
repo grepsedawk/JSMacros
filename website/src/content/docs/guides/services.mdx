@@ -77,9 +77,72 @@ JsMacros.on("Tick", JavaWrapper.method_to_java(on_tick.method(:call)))
 event.unregister_on_stop(false, overlay)
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+JsMacros.assertEvent(event, "Service")
+
+overlay = Hud.createDraw2D()
+tps_text = None
+
+def on_init(d):
+    global tps_text
+    tps_text = d.addText(World.getServerTPS(), 2, d.getHeight() - 10, 0xFFFFFF, True)
+
+overlay.setOnInit(JavaWrapper.methodToJava(on_init))
+overlay.register()
+
+def on_tick(_e, _ctx):
+    if tps_text is not None:
+        tps_text.setText(World.getServerTPS())
+
+JsMacros.on("Tick", JavaWrapper.methodToJava(on_tick))
+
+event.unregisterOnStop(False, overlay)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+use std::sync::{Arc, Mutex};
+
+fn main() {
+    let event = Java::root("event");
+    jsmacros::api::JsMacros::assert_event(event.clone(), "Service");
+
+    let overlay = jsmacros::api::Hud::create_draw2_d();
+    let tps_text: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
+
+    let init_text = Arc::clone(&tps_text);
+    let (on_init, _on_init) = JsMacros::wrap(move |args| {
+        let d = &args[0];
+        let tps = jsmacros::api::World::get_server_tps();
+        let height = d.call("getHeight", &[]).as_i32().unwrap_or(240);
+        let elem = d.call(
+            "addText",
+            &[tps, 2.into(), (height - 10).into(), 0xFFFFFF.into(), true.into()],
+        );
+        *init_text.lock().unwrap() = Some(elem);
+        Value::Null
+    });
+    overlay.call("setOnInit", &[on_init]);
+    overlay.call("register", &[]);
+
+    let tick_text = Arc::clone(&tps_text);
+    JsMacros::on("Tick", move |_, _| {
+        let elem = tick_text.lock().unwrap().clone();
+        if let Some(elem) = elem {
+            elem.call("setText", &[jsmacros::api::World::get_server_tps()]);
+        }
+    });
+
+    event.call("unregisterOnStop", &[false.into(), overlay]);
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
-`World.getServerTPS()` returns a string with the instant TPS followed by 1, 5 and 15 minute averages, like `20.00, 1M: 20.0, 5M: 20.0, 15M: 20.0`. The `Text` lives in a variable that `setOnInit` refreshes. If you only assigned it once, a resize would replace the element and the variable would point at one that is no longer drawn.
+`World.getServerTPS()` returns a string with the instant TPS followed by 1, 5, and 15 minute averages, like `20.00, 1M: 20.0, 5M: 20.0, 15M: 20.0`. The `Text` lives in a variable that `setOnInit` refreshes. If you only assigned it once, a resize would replace the element and the variable would point at one that is no longer drawn.
 
 A hand-written `event.stopListener = JavaWrapper.methodToJava(() => { overlay.unregister(); })` does the same job as the last line, if you want to run other code on stop too.
 
@@ -116,6 +179,28 @@ Chat.log("tps is " + services.status("tps"));
 services = JsMacros.get_service_manager
 services.start_service("tps") unless services.is_running("tps")
 Chat.log("tps is #{services.status('tps')}")
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+services = JsMacros.getServiceManager()
+if not services.isRunning("tps"):
+    services.startService("tps")
+Chat.log("tps is " + str(services.status("tps")))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let services = jsmacros::api::JsMacros::get_service_manager();
+    if !services.call("isRunning", &["tps".into()]).as_bool().unwrap_or(false) {
+        services.call("startService", &["tps".into()]);
+    }
+    let status = services.call("status", &["tps".into()]).call("toString", &[]);
+    Chat::log(format!("tps is {}", status.as_str().unwrap_or("")));
+}
 ```
   </TabItem>
 </Tabs>

@@ -9,15 +9,15 @@ JavaScript is the default language. Any `.js` file in `config/jsMacros/Macros/` 
 
 ## What you get
 
-The GraalJS version comes from `extension/graal/gradle/graal.versions.toml`, which pins `24.0.1`. Its default language level is ECMAScript 2023, so modern syntax such as `async` functions, optional chaining and `Array.prototype.at` is available (this is GraalJS's documented default for that release, which I have not run in-game). Run `Chat.log(Graal.versionECMAScript)` if you want to see what your install reports.
+The GraalJS version comes from `extension/graal/gradle/graal.versions.toml`, which pins `24.0.1`. Its default language level is ECMAScript 2023, so modern syntax such as `async` functions, optional chaining, and `Array.prototype.at` is available. Run `Chat.log(Graal.versionECMAScript)` if you want to verify what your install reports.
 
-It is JavaScript embedded in a Java program, not Node. There is no `fs`, `path`, `process` or `Buffer`, and no npm. A few things do work:
+It is JavaScript embedded in a Java program, not Node. There is no `fs`, `path`, `process`, or `Buffer`, and no npm. A few things do work:
 
 - `console.log` and `print` exist. They write to the game's log output, not to chat, so use `Chat.log` for anything you want to see in game.
 - CommonJS `require("./helper.js")` is switched on and resolves relative to the folder the script lives in. It loads plain JS files you wrote or copied in, not Node's built-in modules.
 - Java classes are reachable directly (next section), so file access goes through [`FS`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) or `java.nio`, HTTP through `Request`, and so on.
 
-Every script gets the libraries as globals (`Chat`, `Client`, `Player`, `World`, `JsMacros`, ...) plus three variables: `event` (the event that triggered the script), `file` (the script's own `java.io.File`) and `context` (the running script's event container). The [first script](/JSMacros/start/first-script/) page walks through a complete example.
+Every script gets the libraries as globals (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on) plus three variables: `event` (the event that triggered the script), `file` (the script's own `java.io.File`), and `context` (the running script's event container). The [first script](/JSMacros/start/first-script/) page walks through a complete example.
 
 ## Reaching Java
 
@@ -38,6 +38,29 @@ java_import java.util.ArrayList
 list = ArrayList.new
 list.add("a")
 Chat.log(list.size)
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+import java
+
+ArrayList = java.type("java.util.ArrayList")
+items = ArrayList()
+items.add("a")
+Chat.log(str(items.size()))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let array_list = Java::class("java.util.ArrayList");
+    let list = array_list.new(&[]);
+    list.call("add", &["a".into()]);
+    let size = list.call("size", &[]).as_i32().unwrap_or(0);
+    Chat::log(size.to_string());
+}
 ```
   </TabItem>
 </Tabs>
@@ -61,6 +84,24 @@ java_import 'net.minecraft.client.Minecraft'
 mc = Minecraft.get_instance
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+import java
+
+Minecraft = java.type("net.minecraft.client.Minecraft")
+mc = Minecraft.getInstance()
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let mc = Java::class("net.minecraft.client.Minecraft").call_static("getInstance", &[]);
+    let _ = mc;
+}
+```
+  </TabItem>
 </Tabs>
 
 Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The headers use permissive placeholders for Minecraft internals; they don't verify a class name or its methods. See [editor setup](/JSMacros/languages/editor-setup/) for the typed JsMacros API.
@@ -80,9 +121,22 @@ const cls = Reflection.getClass("net.minecraft.client.Minecraft");
 cls = Reflection.get_class("net.minecraft.client.Minecraft")
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+cls = Reflection.getClass("net.minecraft.client.Minecraft")
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+fn main() {
+    let cls = jsmacros::api::Reflection::get_class("net.minecraft.client.Minecraft");
+    let _ = cls;
+}
+```
+  </TabItem>
 </Tabs>
 
-`Reflection.getClass(name, name2)` tries the first name and falls back to the second, which is how older scripts supported two mapping schemes at once. It also has `getMethod`, `getDeclaredMethod`, `getField`, `getDeclaredField`, `invokeMethod` and `newInstance`, and the `getDeclared*` variants reach private members. None of it is sandboxed.
+`Reflection.getClass(name, name2)` tries the first name and falls back to the second, which is how older scripts supported two mapping schemes at once. It also has `getMethod`, `getDeclaredMethod`, `getField`, `getDeclaredField`, `invokeMethod`, and `newInstance`, and the `getDeclared*` variants reach private members. None of it is sandboxed.
 
 ## Callbacks
 
@@ -103,6 +157,26 @@ end
 JsMacros.on("Tick", JavaWrapper.method_to_java(method(:on_tick)))
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+def on_tick(event, context):
+    pass
+
+JsMacros.on("Tick", JavaWrapper.methodToJava(on_tick))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    JsMacros::on("Tick", |_event, _ctx| {
+        // runs every tick
+    });
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
 [`JsMacros.on`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) takes the event name and the wrapped callback. A second `JavaWrapper.methodToJavaAsync` variant (and a version taking a priority first) runs the callback on a pool thread without making the caller wait.
@@ -116,7 +190,7 @@ The [threads and ticks guide](/JSMacros/guides/threads-and-ticks/) covers this i
 
 ## Graal options
 
-Settings, then the Languages section, has an "Extra Graal Options" map. Entries are passed to Graal as engine options when each script's context is built, so you can set things like `js.ecmascript-version` there. A name Graal does not recognize is logged as `Invalid GraalVM option: <name> = <value>` and the script still runs. The contexts are created with all host access, native access and experimental options allowed.
+Settings, then the Languages section, has an "Extra Graal Options" map. Entries are passed to Graal as engine options when each script's context is built, so you can set things like `js.ecmascript-version` there. A name Graal does not recognize is logged as `Invalid GraalVM option: <name> = <value>` and the script still runs. The contexts are created with all host access, native access, and experimental options allowed.
 
 <Aside type="note">
 Which options your bundled GraalJS accepts is a Graal question. The mod passes the keys through without checking them.

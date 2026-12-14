@@ -19,13 +19,13 @@ The hub is the screen you get from the `K` key (or Mod Menu). A row of tabs runs
 Both tabs show a list of rows, one per bound script. Left to right, a row has:
 
 - **Enabled/Disabled**: green when on. A disabled row never fires. New rows start disabled.
-- **Trigger**: on the Keys tab, click it and press the key or mouse button to bind (modifiers like Ctrl, Shift and Alt are part of the binding). On the Events tab, click it to pick an event from a list.
-- **Two small square buttons** on key rows: one toggles whether the script is joined, the other cycles the trigger between key press, key release and both. Event rows only have the joined toggle. For events that support it, a joined script makes the game wait for it to finish, with a watchdog limit (Settings, General, max joined lock time). Leave it off unless you need that (see [threads and ticks](/JSMacros/guides/threads-and-ticks/)).
-- **File**: click to choose the script from a file picker. The picker can create, rename and delete files, and has an Open Folder button for the scripts directory.
+- **Trigger**: on the Keys tab, click it and press the key or mouse button to bind (modifiers like Ctrl, Shift, and Alt are part of the binding). On the Events tab, click it to pick an event from a list.
+- **Two small square buttons** on key rows: one toggles whether the script is joined, and the other cycles the trigger between key press, key release, and both. Event rows only have the joined toggle. For events that support it, a joined script makes the game wait for it to finish, with a watchdog limit (Settings, General, max joined lock time). Leave it off unless you need that (see [threads and ticks](/JSMacros/guides/threads-and-ticks/)).
+- **File**: click to choose the script from a file picker. The picker can create, rename, and delete files, and has an Open Folder button for the scripts directory.
 - **Edit**: opens the file in the built-in editor.
 - **X**: removes the row after a confirmation. It does not delete the script file.
 
-The header row above the list sorts by enabled state, trigger name or file name. The `+` at its right end adds a row, and Run next to it executes a file once without a trigger.
+The header row above the list sorts by enabled state, trigger name, or file name. The `+` at its right end adds a row, and Run next to it executes a file once without a trigger.
 
 <Aside type="caution">
 Key triggers do not fire while a screen is open if `disableKeyWhenScreenOpen` is on, which is the default. Turn it off in Settings (General) if you want to trigger scripts from the inventory.
@@ -45,11 +45,11 @@ Edit opens the built-in text editor. It has a Save button, and `Ctrl+S` saves to
 
 ## Settings
 
-The settings overlay has sections for Editor (colors, linter scripts), General, Gui, Languages, Profile and Services, plus a button to reload the config from disk. The [configuration reference](/JSMacros/reference/configuration/) lists the options.
+The settings overlay has sections for Editor (colors, linter scripts), General, Gui, Languages, Profile, and Services, plus a button to reload the config from disk. The [configuration reference](/JSMacros/reference/configuration/) lists the options.
 
 ### Profiles
 
-A profile is a named set of key and event bindings. Settings, Profile lets you add, rename and delete profiles, choose the current profile, and choose which one is the default.
+A profile is a named set of key and event bindings. Settings, Profile lets you add, rename, and delete profiles, choose the current profile, and choose which one is the default.
 
 ## About
 

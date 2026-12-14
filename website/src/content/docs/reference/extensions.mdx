@@ -3,11 +3,11 @@ title: Extensions
 description: How JsMacros finds language and library extensions, and what an extension has to provide.
 ---
 
-Every scripting language in JsMacros is an extension, including the built-in JavaScript. An extension can add a language, add libraries (new globals such as `Chat`), or both. This page covers discovery and the interfaces, for people writing one or trying to work out why theirs isn't loading. If you only want to use Ruby or Python, see [Python](/JSMacros/languages/python/) and [Ruby](/JSMacros/languages/ruby/).
+Every scripting language in JsMacros is an extension, including the built-in JavaScript. An extension can add a language, add libraries (new globals such as `Chat`), or both. This page covers discovery and the interfaces, for people writing one or trying to work out why theirs isn't loading. If you only want to use a companion language, see [Ruby](/JSMacros/languages/ruby/), [Python](/JSMacros/languages/python/), and [Rust](/JSMacros/languages/rust/).
 
 ## How extensions are found
 
-[`ExtensionLoader`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/ExtensionLoader/) runs once, the first time anything asks for an extension. Since 2.5.0 it finds them in one place: any mod in `mods/` that declares a `jsmacros` entrypoint in its `fabric.mod.json` whose class implements `Extension`. The [Ruby](/JSMacros/languages/ruby/) mod works this way. [Python](/JSMacros/languages/python/) is a metadata-only mod that packages GraalPy, and the Graal extension discovers it automatically.
+[`ExtensionLoader`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/ExtensionLoader/) runs once, the first time anything asks for an extension. Since 2.5.0 it finds them in one place: any mod in `mods/` that declares a `jsmacros` entrypoint in its `fabric.mod.json` whose class implements `Extension`. The [Ruby](/JSMacros/languages/ruby/) and [Rust](/JSMacros/languages/rust/) mods work this way (`RubyExtension` and `RustExtension`). [Python](/JSMacros/languages/python/) is a metadata-only mod that packages GraalPy, and the Graal extension discovers it automatically.
 
 Older versions also scanned `config/jsMacros/Extensions/` for plain jars. That's gone, so a jar left in that folder does nothing. Move the extension into a Fabric mod (see below).
 
@@ -35,14 +35,14 @@ A library with no `languages` set is given to every language.
 
 [`LanguageExtension`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/LanguageExtension/) adds the language itself:
 
-- `defaultFileExtension()`: for example `js` or `rb`.
-- `extensionMatch(File)`: return `NOT_MATCH`, `MATCH` or `MATCH_WITH_NAME` for a script file (usually from its file extension). When several extensions match one file, a `MATCH_WITH_NAME` wins, and ties go to the higher `getPriority()`.
-- `getPriority()`: the Graal extension returns 1000, the Ruby extension 0. The highest-priority language supplies the default file extension for new files in the file chooser.
+- `defaultFileExtension()`: for example `js`, `rb`, or `rs`.
+- `extensionMatch(File)`: return `NOT_MATCH`, `MATCH`, or `MATCH_WITH_NAME` for a script file (usually from its file extension). When several extensions match one file, a `MATCH_WITH_NAME` wins, and ties go to the higher `getPriority()`.
+- `getPriority()`: the Graal extension returns 1000, while the Ruby and Rust extensions return 0. The highest-priority language supplies the default file extension for new files in the file chooser.
 - `getLanguage(Core)`: return one shared [`BaseLanguage`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/language/BaseLanguage/), which implements the `exec` methods that run a script file or a string, and creates a context per run.
 - `wrapException(Throwable)`: turn your engine's exception into a `BaseWrappedException` so the log shows the script's file and line, or return `null` for exceptions that aren't yours.
 - `isGuestObject(Object)`: whether a value belongs to your engine, so the mod can tell it apart from plain Java objects.
 
-For a language that needs `JavaWrapper` to turn script functions into callbacks, also ship a `PerExecLanguageLibrary` named `JavaWrapper` for your language implementing `IFWrapper`. See the [Graal](https://github.com/grepsedawk/JSMacros/tree/main/extension/graal) and [Ruby](https://github.com/grepsedawk/jsmacros-ruby) implementations. Python uses the same wrapper as JavaScript.
+For a language that needs `JavaWrapper` to turn script functions into callbacks, also ship a `PerExecLanguageLibrary` named `JavaWrapper` for your language implementing `IFWrapper`. See the [Graal](https://github.com/grepsedawk/JSMacros/tree/main/extension/graal) and [Ruby](https://github.com/grepsedawk/jsmacros-ruby) implementations; Python shares the Graal wrapper, and [Rust](https://github.com/grepsedawk/jsmacros-rust) registers callbacks over its stdio RPC bridge via `JsMacros::on` and `JsMacros::wrap`.
 
 ## Writing a library extension
 
@@ -73,7 +73,7 @@ public class GreeterExtension implements LibraryExtension {
 }
 ```
 
-Scripts would then call `Greeter.greet("world")`. I wrote this from the interfaces and have not built or run it.
+Scripts would then call `Greeter.greet("world")`. Check the [Extension](https://github.com/grepsedawk/JSMacros/blob/main/src/core/java/xyz/wagyourtail/jsmacros/core/extensions/Extension.java) interfaces in the source when adapting this boilerplate to your mod.
 
 To ship it, make a normal Fabric mod that depends on `jsmacros`, and add an entrypoint in `fabric.mod.json`:
 
