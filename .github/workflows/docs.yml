@@ -47,8 +47,8 @@ jobs:
       - name: Install TypeScript checker
         run: npm ci --prefix docs/typescript
 
-      - name: Generate API docs and Python stubs
-        run: ./gradlew copyWebDoc copyPyDoc
+      - name: Generate API docs
+        run: ./gradlew copyWebDoc
 
       - name: Build and check editor downloads
         shell: bash
@@ -77,7 +77,6 @@ jobs:
           for extension in zip tgz; do
             cp "website/public/downloads/jsmacros-typescript-$default_profile.$extension" "website/public/downloads/jsmacros-typescript.$extension"
           done
-          (cd "$docs_dir/python" && zip -qr "$GITHUB_WORKSPACE/website/public/downloads/jsmacros-python-stubs.zip" .)
 
       - name: Build site
         working-directory: website

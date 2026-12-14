@@ -13,7 +13,7 @@ cd JSMacros
 ./gradlew createDist       # build the 26.4 distributable jars into dist/26.4/
 ```
 
-These commands use the current source on `main`. To reproduce an older release, check out its tag first; its available tasks may differ. TypeScript packaging is new since 2.4.0.
+These commands use the current source on `main`. To reproduce an older release, check out its tag first; its available tasks may differ. TypeScript packaging is new since 2.4.0, and 2.5.0 dropped the Python extension jar and the `config/jsMacros/Extensions` folder.
 
 ## Minecraft profiles
 
@@ -24,13 +24,13 @@ Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3` or `26.4`. The
 ./gradlew fabricRunClient -PmcProfile=26.2
 ```
 
-JUnit tests live in `extension/src/test`, `extension/graal/js/src/test` and `extension/graal/python/src/test`. Run them with `./gradlew :extension:test :extension:graal:js:test :extension:graal:python:test`. Use `fabricRunClient` with the profile you are changing for an in-game smoke test.
+JUnit tests live in `extension/src/test` and `extension/graal/js/src/test`. Run them with `./gradlew test`. Use `fabricRunClient` with the profile you are changing for an in-game smoke test.
 
 CI runs `check createDist checkProfileArtifacts` for all 4 profiles on pushes and pull requests. Those checks do not replace an in-game smoke test.
 
 ## The universal jar
 
-Fabric Loader picks one implementation from `jsmacros-2.4.0-fabric.jar` before applying mixins. The jar has one copy of each shared language dependency. To build it from scratch:
+Fabric Loader picks one implementation from `jsmacros-2.5.0-fabric.jar` before applying mixins. The jar has one copy of each shared language dependency. To build it from scratch:
 
 ```sh
 for profile in 26.1 26.2 26.3 26.4; do
@@ -39,19 +39,29 @@ done
 ./gradlew checkUniversalJar
 ```
 
-That writes `dist/universal/jsmacros-2.4.0-fabric.jar`. Run `./gradlew checkUniversalCompatibility` to load it on every supported Minecraft version without opening a window. This needs Python 3 and downloads the clients and their libraries. Add `-PsmokeMinecraft=26.1.1` to check just one version.
+That writes `dist/universal/jsmacros-2.5.0-fabric.jar`. Run `./gradlew checkUniversalCompatibility` to load it on every supported Minecraft version without opening a window. This needs Python 3 and downloads the clients and their libraries. Add `-PsmokeMinecraft=26.1.1` to check just one version.
 
-`scripts/smoke-client.py` accepts the same jar with `--jar dist/universal/jsmacros-2.4.0-fabric.jar` plus `--minecraft-version`, if you want to prepare or launch a client by hand.
+To check both JavaScript and Python bindings with the packaged mods, run:
+
+```sh
+python3 scripts/smoke-client.py --headless --minecraft-version 26.1.2 \
+  --jar dist/universal/jsmacros-2.5.0-fabric.jar \
+  --python-jar /path/to/jsmacros-python-1.0.0.jar
+```
+
+Leave off `--python-jar` to check JavaScript alone. Leave off both `--python-jar` and `--headless` to launch a graphical client.
 
 ## Generating the API docs
 
-The generated reference (HTML, TypeScript headers and Python stubs) is assembled by three Gradle tasks:
+The Python autocomplete generator and the Python mod are built in [jsmacros-python](https://github.com/grepsedawk/jsmacros-python), not here.
+
+The generated reference (HTML and TypeScript headers) is assembled by two Gradle tasks:
 
 ```sh
-./gradlew copyWebDoc copyTSDoc copyPyDoc -PmcProfile=26.4
+./gradlew copyWebDoc copyTSDoc -PmcProfile=26.4
 ```
 
-These tasks generate the API from the selected profile's source and copy supporting files from `docs/web`, `docs/typescript` and `docs/python` into `build/<profile>/docs/`. With the default profile, the output is `build/26.4/docs/`. `createDist` copies those docs alongside the jars in `dist/<profile>/`.
+These tasks generate the API from the selected profile's source and copy supporting files from `docs/web` and `docs/typescript` into `build/<profile>/docs/`. With the default profile, the output is `build/26.4/docs/`. `createDist` copies those docs alongside the jars in `dist/<profile>/`.
 
 To package and check just the TypeScript headers:
 
@@ -86,9 +96,9 @@ JSMACROS_API_DIR=../build/26.4/docs/web npm run build
 
 ## Releases
 
-A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, merges the profile jars into `jsmacros-<version>-fabric.jar`, and validates that universal jar. The same validated jar goes to GitHub and Modrinth. GitHub also gets the shared Python extension jar.
+A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, merges the profile jars into `jsmacros-<version>-fabric.jar`, and validates that universal jar. The same validated jar goes to GitHub and Modrinth.
 
-Starting with the next release after 2.4.0, GitHub will also get `jsmacros-typescript-<profile>-<version>.zip` and `.tgz` for each profile. These stay profile-specific even though the mod jar is universal. Release 2.4.0 has no TypeScript archives attached.
+GitHub also gets `jsmacros-typescript-<profile>-<version>.zip` and `.tgz` for each profile. These stay profile-specific even though the mod jar is universal. Release 2.4.0 has none attached.
 
 A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
 

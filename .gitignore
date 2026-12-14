@@ -39,3 +39,4 @@ docs/typescript/node_modules/
 
 # Python tooling
 __pycache__/
+/jsmacros-python/

@@ -83,19 +83,24 @@ public class JsTest extends BaseTest {
 
     @Language("js")
     private final String TEST_SCRIPT = """
+            const Test = Java.type('xyz.wagyourtail.jsmacros.test.BaseTest');
+            const tasks = context.getCtx().tasks;
             var order = []
             JavaWrapper.methodToJavaAsync(5, () => {
                 order.push(1);
                 event.putString("test", JSON.stringify(order));
             }).run();
+            Test.awaitQueuedTasks(tasks, 2);
             JavaWrapper.methodToJavaAsync(5, () => {
                 order.push(2);
                 event.putString("test", JSON.stringify(order));
             }).run();
+            Test.awaitQueuedTasks(tasks, 3);
             JavaWrapper.methodToJavaAsync(6, () => {
                 order.push(3);
                 event.putString("test", JSON.stringify(order));
             }).run();
+            Test.awaitQueuedTasks(tasks, 4);
             order.push(0);
             JavaWrapper.deferCurrentTask(-2) // change priority of this thread from 5 -> 3
             event.putString("test", JSON.stringify(order));

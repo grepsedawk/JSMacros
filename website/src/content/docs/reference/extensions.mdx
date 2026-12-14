@@ -3,32 +3,22 @@ title: Extensions
 description: How JsMacros finds language and library extensions, and what an extension has to provide.
 ---
 
-import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
-
-Every scripting language in JsMacros is an extension, including the bundled JavaScript. An extension can add a language, add libraries (new globals such as `Chat`), or both. This page covers discovery and the interfaces, for people writing one or trying to work out why theirs isn't loading. If you only want to use Python or Ruby, see [Python](/JSMacros/languages/python/) and [Ruby](/JSMacros/languages/ruby/).
+Every scripting language in JsMacros is an extension, including the built-in JavaScript. An extension can add a language, add libraries (new globals such as `Chat`), or both. This page covers discovery and the interfaces, for people writing one or trying to work out why theirs isn't loading. If you only want to use Ruby or Python, see [Python](/JSMacros/languages/python/) and [Ruby](/JSMacros/languages/ruby/).
 
 ## How extensions are found
 
-[`ExtensionLoader`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/ExtensionLoader/) runs once, the first time anything asks for an extension, and gathers them from two places:
+[`ExtensionLoader`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/ExtensionLoader/) runs once, the first time anything asks for an extension. Since 2.5.0 it finds them in one place: any mod in `mods/` that declares a `jsmacros` entrypoint in its `fabric.mod.json` whose class implements `Extension`. The [Ruby](/JSMacros/languages/ruby/) mod works this way. [Python](/JSMacros/languages/python/) is a metadata-only mod that packages GraalPy, and the Graal extension discovers it automatically.
 
-1. **Fabric entrypoints.** Any mod in `mods/` that declares a `jsmacros` entrypoint in its `fabric.mod.json` whose class implements `Extension`. This is how the [Ruby mod](/JSMacros/languages/ruby/) works. Its runtime comes along as jar-in-jar, so it needs no unpacking.
-2. **ServiceLoader jars.** Every regular file in `config/jsMacros/Extensions/` goes onto a class loader, and `java.util.ServiceLoader` looks for `Extension` implementations in it. The mod's own Graal extension is found this way too, and the Python extension jar is a plain jar of this kind.
+Older versions also scanned `config/jsMacros/Extensions/` for plain jars. That's gone, so a jar left in that folder does nothing. Move the extension into a Fabric mod (see below).
 
-If two extensions have the same name (`getExtensionName()`), the first one wins and the loader prints `Skipping duplicate extension: <name>`. Entrypoint extensions are listed before jar ones, so an entrypoint beats a same-named jar.
-
-Each ServiceLoader extension also gets its declared dependencies extracted to `config/jsMacros/Extensions/tmp/` and added to the class loader before `init` is called.
-
-<Aside type="note">
-A folder called `LanguageExtensions` shows up in a few old docs and in an error message in the loader. The folder actually used is `Extensions`.
-</Aside>
+If two extensions have the same name (`getExtensionName()`), the first one wins and the loader prints `Skipping duplicate extension: <name>`.
 
 ## The interfaces
 
 [`Extension`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/Extension/) is the base:
 
-- `getExtensionName()`: a unique name, used for duplicate checks and the dependency file name.
+- `getExtensionName()`: a unique name, used for duplicate checks.
 - `init(Core)`: called once after loading. Register config options here (the Graal extension adds its options with `runner.config.addOptions(...)`).
-- `getDependencies()`: by default reads the resource `jsmacros.ext.<name>.json` from your jar and, from its `dependencies` entry, the listed files under `META-INF/jsmacrosdeps/`.
 - `getTranslations(lang)`: optional, reads `assets/jsmacros/<name>/lang/<lang>.json`.
 - `minCoreVersion()` and `maxCoreVersion()`: declared, but nothing in the loader checks them. The real compatibility gate for a Fabric-mod extension is its own `depends` block.
 
@@ -52,7 +42,7 @@ A library with no `languages` set is given to every language.
 - `wrapException(Throwable)`: turn your engine's exception into a `BaseWrappedException` so the log shows the script's file and line, or return `null` for exceptions that aren't yours.
 - `isGuestObject(Object)`: whether a value belongs to your engine, so the mod can tell it apart from plain Java objects.
 
-For a language that needs `JavaWrapper` to turn script functions into callbacks, also ship a `PerExecLanguageLibrary` named `JavaWrapper` for your language implementing `IFWrapper`. The [Graal](https://github.com/grepsedawk/JSMacros/tree/main/extension/graal) and [Ruby](https://github.com/grepsedawk/jsmacros-ruby) extensions are the two real examples to read.
+For a language that needs `JavaWrapper` to turn script functions into callbacks, also ship a `PerExecLanguageLibrary` named `JavaWrapper` for your language implementing `IFWrapper`. See the [Graal](https://github.com/grepsedawk/JSMacros/tree/main/extension/graal) and [Ruby](https://github.com/grepsedawk/jsmacros-ruby) implementations. Python uses the same wrapper as JavaScript.
 
 ## Writing a library extension
 
@@ -85,23 +75,12 @@ public class GreeterExtension implements LibraryExtension {
 
 Scripts would then call `Greeter.greet("world")`. I wrote this from the interfaces and have not built or run it.
 
-To ship it, pick a route:
+To ship it, make a normal Fabric mod that depends on `jsmacros`, and add an entrypoint in `fabric.mod.json`:
 
-<Tabs>
-  <TabItem label="Jar in Extensions">
-    Put `META-INF/services/xyz.wagyourtail.jsmacros.core.extensions.Extension` in the jar containing the extension's class name on a line, and a resource called `jsmacros.ext.greeter.json` (the name must match `getExtensionName()`) containing `{}`. The loader reads that file for every jar extension, and a missing file makes loading fail with `Failed to load extension dependencies for: greeter`. Drop the jar in `config/jsMacros/Extensions/`.
-  </TabItem>
-  <TabItem label="Fabric mod">
-    Make a normal Fabric mod that depends on `jsmacros`, and add an entrypoint in `fabric.mod.json`:
+```json
+"entrypoints": {
+  "jsmacros": ["com.example.GreeterExtension"]
+}
+```
 
-    ```json
-    "entrypoints": {
-      "jsmacros": ["com.example.GreeterExtension"]
-    }
-    ```
-
-    Put the jar in `mods/`. No dependency file is needed.
-  </TabItem>
-</Tabs>
-
-If anything in `init`, a library constructor or dependency extraction throws, the loader reports `Failed to load extension: <name>` and the exception stops the whole load, so a bad extension can take the others down with it. Check the game log first when a language goes missing.
+Put the jar in `mods/`. No dependency file is needed, and bundle anything the extension needs (the Ruby mod uses jar-in-jar). If an optional provider's `init` or a library constructor throws an exception or linkage error, the loader reports `Failed to initialize JsMacros provider: <name>` and skips that provider. Its libraries are registered together, so a failed constructor leaves the existing libraries alone. Failure to load either built-in provider (`graal` or `graaljs`) stops extension loading, and a failed load is never retried. Check the game log first when a language goes missing.
