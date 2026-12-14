@@ -68,9 +68,7 @@ declare namespace Java {
      */
     export function type<C extends string>(className: C): GetJava.Type$Graal<C>;
     export function type<C extends JavaTypeList | keyof GetJava.Primitives>(className: C): GetJava.Type$Graal<C>;
-    export function from<T>(javaData: JavaArray<T>): T[];
-    export function from<T>(javaData: JavaList<T>): T[];
-    export function from<T>(javaData: JavaCollection<T>): T[];
+    export function from<T>(javaData: JavaArray<T> | JavaList<T>): T[];
 
     /**
      * If toType is not present, converts to java.lang.Object[] by default
