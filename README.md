@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src/main/resources/assets/jsmacros/icon.png" alt="JsMacros" width="128">
+  <img src="src/main/resources/assets/jsmacros/icon.png" alt="JsMacros 26+" width="128">
 </p>
 
-<h1 align="center">JsMacros Reloaded</h1>
+<h1 align="center">JsMacros 26+</h1>
 
 <p align="center">
   Script the Minecraft client in JavaScript, Ruby or Python.
