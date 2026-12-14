@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "jsmacros",
   "version": "${version}",
-  "name": "JsMacros Reloaded",
+  "name": "JsMacros 26+",
   "description": "Javascript Macros for Fabric",
   "authors": [
     "wagyourtail"

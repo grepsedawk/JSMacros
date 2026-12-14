@@ -18,9 +18,9 @@ export default defineConfig({
 	base,
 	integrations: [
 		starlight({
-			title: 'JsMacros Reloaded',
+			title: 'JsMacros 26+',
 			description: 'Script Minecraft with JavaScript, Ruby or Python. A maintained fork of JsMacros for current Fabric versions.',
-			logo: { src: './src/assets/logo.png', alt: 'JsMacros' },
+			logo: { src: './src/assets/logo.png', alt: 'JsMacros 26+' },
 			favicon: '/favicon.png',
 			social: [
 				{ icon: 'github', label: 'GitHub', href: repo },
