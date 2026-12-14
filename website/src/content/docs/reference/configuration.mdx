@@ -18,7 +18,7 @@ Everything lives under `.minecraft/config/jsMacros/`:
 
 ## Editing settings in the hub
 
-Open the hub (`K` by default), then press **Settings** in the top right. The options are grouped under General, Gui, Editor (with Color and Linter Scripts inside it), Languages (with Graal Options inside it), Services and Profile. Extra Graal Options is under Languages > Graal Options. The [hub page](/JSMacros/start/hub/) covers the rest of the screen.
+Open the hub (`K` by default), then press **Settings** in the top right. The options are grouped under General, Gui, Editor (with Color and Linter Scripts inside it), Languages (with Graal Options inside it), Services, and Profile. Extra Graal Options is under Languages > Graal Options. The [hub page](/JSMacros/start/hub/) covers the rest of the screen.
 
 If you edit `options.json` by hand, quit the game first. The game rewrites the whole file when it saves, so changes made while it runs can be overwritten. If a section fails to parse, the old file is moved to `options.json.v<N>.bak` and defaults are used for it.
 
@@ -38,16 +38,16 @@ If you edit `options.json` by hand, quit the game first. The game rewrites the w
 | Current Profile (`core.currentProfile`) | the default | Switches profile now. The current one is saved first, then the new one is loaded (and created empty if it does not exist). |
 | Profile List (`core.profiles`) | one profile, `default` | Every profile and its triggers. |
 
-A profile is a named set of triggers (key and event bindings, each with a script file, an enabled flag and a joined flag). Your Keys and Events tabs show the current profile's triggers only, and switching profiles swaps them. A fresh `default` profile has 1 trigger: an enabled `ProfileLoad` event that runs `index.js` from the `Macros` folder. [EventProfileLoad](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventProfileLoad/) fires every time a profile loads, so `index.js` is the place for startup code. Services are stored separately (`core.services`) and do not change with the profile.
+A profile is a named set of triggers (key and event bindings, each with a script file, an enabled flag, and a joined flag). Your Keys and Events tabs show the current profile's triggers only, and switching profiles swaps them. A fresh `default` profile has 1 trigger: an enabled `ProfileLoad` event that runs `index.js` from the `Macros` folder. [EventProfileLoad](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventProfileLoad/) fires every time a profile loads, so `index.js` is the place for startup code. Services are stored separately (`core.services`) and do not change with the profile.
 
-In `options.json`, each trigger has a `triggerType` (`KEY_RISING`, `KEY_FALLING`, `KEY_BOTH` or `EVENT`), an `event` (a key name like `key.keyboard.j`, with modifiers prefixed and joined by `+`, or an event name), a `scriptFile`, and `enabled` and `joined` flags.
+In `options.json`, each trigger has a `triggerType` (`KEY_RISING`, `KEY_FALLING`, `KEY_BOTH`, or `EVENT`), an `event` (a key name like `key.keyboard.j`, with modifiers prefixed and joined by `+`, or an event name), a `scriptFile`, and `enabled` and `joined` flags.
 
 ## Gui
 
 | Option (key) | Default | What it does |
 |---|---|---|
-| Macro List Sort Method (`client.sortMethod`) | `Enabled` | Sorting of the Keys and Events lists: `Enabled`, `TriggerName` or `FileName`. |
-| Service List Sort Method (`client.sortServicesMethod`) | `Enabled` | Sorting of the Services list: `Name`, `FileName`, `Enabled` or `Running`. |
+| Macro List Sort Method (`client.sortMethod`) | `Enabled` | Sorting of the Keys and Events lists: `Enabled`, `TriggerName`, or `FileName`. |
+| Service List Sort Method (`client.sortServicesMethod`) | `Enabled` | Sorting of the Services list: `Name`, `FileName`, `Enabled`, or `Running`. |
 | Show slot indexes (`client.showSlotIndexes`) | `false` | Draws slot numbers on inventory slots, useful when writing scripts that click slots. |
 
 ## Editor
@@ -57,7 +57,7 @@ In `options.json`, each trigger has a `triggerType` (`KEY_RISING`, `KEY_FALLING`
 | History (`client.editorHistorySize`) | `20` | Undo history length in the built-in editor. |
 | Auto Complete (`client.editorSuggestions`) | `true` | Autocomplete suggestions in the built-in editor. |
 | Font (`client.editorFont`) | `jsmacros:monocraft` | Font for the editor, chosen from the loaded fonts. |
-| Editor Theme Colors (`client.editorTheme`) | built-in palette | Syntax colors by token type (keyword, string, comment and so on), as RGB values. |
+| Editor Theme Colors (`client.editorTheme`) | built-in palette | Syntax colors by token type (keyword, string, comment, and so on), as RGB values. |
 | Linter Scripts (`client.editorLinterOverrides`) | empty | Per-language script (path relative to the Macros folder) used for syntax linting in place of the built-in highlighter. |
 | Use external editor (`client.externalEditor`) | `false` | Open scripts in another program instead of the built-in editor. |
 | Command (`client.externalEditorCommand`) | `code %MacroFolder %File` | The command to run. `%File` becomes the script's absolute path and `%MacroFolder` the absolute path of the Macros folder. The default opens VS Code. |

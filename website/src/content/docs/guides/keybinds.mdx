@@ -52,6 +52,30 @@ else
 end
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+if event.action == 1:
+    Chat.log("down: " + event.key)
+else:
+    Chat.log("up: " + event.key)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let event = Java::root("event");
+    let key = event.get("key");
+    let key = key.as_str().unwrap_or("");
+    if event.get("action").as_i32() == Some(1) {
+        Chat::log(format!("down: {key}"));
+    } else {
+        Chat::log(format!("up: {key}"));
+    }
+}
+```
+  </TabItem>
 </Tabs>
 
 Key repeat (holding a key down) is ignored, so you get 1 press and 1 release per physical press.
@@ -80,6 +104,31 @@ end
 JsMacros.on("Key", JavaWrapper.method_to_java(method(:on_key)))
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+def on_key(e, _ctx):
+    if e.action == 1 and e.key == "key.keyboard.j":
+        Chat.log("j was pressed")
+
+JsMacros.on("Key", JavaWrapper.methodToJava(on_key))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    JsMacros::on("Key", |e, _ctx| {
+        if e.get("action").as_i32() == Some(1)
+            && e.get("key").as_str() == Some("key.keyboard.j")
+        {
+            Chat::log("j was pressed");
+        }
+    });
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
 `Key` is cancellable, so `e.cancel()` stops Minecraft from seeing the key. The game checks for the cancel right after it triggers the event, so the listener has to be joined (see [threads and ticks](/JSMacros/guides/threads-and-ticks/)) or the cancel can land too late.
@@ -96,7 +145,7 @@ The [KeyBind library](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/
 
 `KeyBind.keyBind(name, state)` takes the name of a vanilla control, like `key.forward`. This is the one to use for most things, since it keeps working if the player rebinds their controls. `KeyBind.key(name, state)` takes an actual key name, like `key.keyboard.w`, and presses whatever control is bound to it.
 
-There are also `pressKeyBind`, `releaseKeyBind`, `pressKey` and `releaseKey`, which are the same calls with the state filled in.
+There are also `pressKeyBind`, `releaseKeyBind`, `pressKey`, and `releaseKey`, which are the same calls with the state filled in.
 
 Holding forward for 2 seconds, like so:
 
@@ -113,6 +162,24 @@ KeyBind.keyBind("key.forward", false);
 KeyBind.key_bind("key.forward", true)
 Client.wait_tick(40)
 KeyBind.key_bind("key.forward", false)
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+KeyBind.keyBind("key.forward", True)
+Client.waitTick(40)
+KeyBind.keyBind("key.forward", False)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    KeyBind::key_bind("key.forward", true);
+    Client::wait_tick(40);
+    KeyBind::key_bind("key.forward", false);
+}
 ```
   </TabItem>
 </Tabs>
@@ -136,6 +203,27 @@ if KeyBind.get_pressed_keys.contains("key.keyboard.left.shift")
 end
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+if KeyBind.getPressedKeys().contains("key.keyboard.left.shift"):
+    Chat.log("shift is held")
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let held = jsmacros::api::KeyBind::get_pressed_keys()
+        .call("contains", &["key.keyboard.left.shift".into()])
+        .as_bool()
+        .unwrap_or(false);
+    if held {
+        Chat::log("shift is held");
+    }
+}
+```
+  </TabItem>
 </Tabs>
 
 To change a binding (this edits the player's actual controls, so use it carefully), `KeyBind.setKeyBind("key.jump", "key.keyboard.j")`. Pass `null` as the key to unbind.
@@ -150,7 +238,7 @@ Whether a given press does anything while a screen is open is up to Minecraft. M
 
 ## Player input and movement
 
-If you want to move the player rather than press keys, `Player` can queue [PlayerInput](/JSMacros/api/xyz/wagyourtail/jsmacros/api/PlayerInput/) objects (forward and sideways movement, yaw, pitch, jumping, sneaking, sprinting) that are applied one per tick through [MovementQueue](/JSMacros/api/xyz/wagyourtail/jsmacros/client/movement/MovementQueue/). The relevant calls on [Player](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FPlayer/) are `createPlayerInput(...)`, `getCurrentPlayerInput()`, `addInput(input)`, `addInputs(inputs)`, `clearInputs()` and `predictInput(input)`. For example, walking forward and jumping for 10 ticks:
+If you want to move the player rather than press keys, `Player` can queue [PlayerInput](/JSMacros/api/xyz/wagyourtail/jsmacros/api/PlayerInput/) objects (forward and sideways movement, yaw, pitch, jumping, sneaking, sprinting) that are applied one per tick through [MovementQueue](/JSMacros/api/xyz/wagyourtail/jsmacros/client/movement/MovementQueue/). The relevant calls on [Player](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FPlayer/) are `createPlayerInput(...)`, `getCurrentPlayerInput()`, `addInput(input)`, `addInputs(inputs)`, `clearInputs()`, and `predictInput(input)`. For example, walking forward and jumping for 10 ticks:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -167,6 +255,36 @@ for (let i = 0; i < 10; i++) {
 end
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+for _ in range(10):
+    Player.addInput(Player.createPlayerInput(1, 0, Player.getPlayer().getYaw(), 0, True, False, False))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let yaw = Java::root("Player").call("getPlayer", &[]).call("getYaw", &[]);
+    for _ in 0..10 {
+        let input = Java::root("Player").call(
+            "createPlayerInput",
+            &[
+                1.0.into(),
+                0.0.into(),
+                yaw.clone(),
+                0.0.into(),
+                true.into(),
+                false.into(),
+                false.into(),
+            ],
+        );
+        Java::root("Player").call("addInput", &[input]);
+    }
+}
+```
+  </TabItem>
 </Tabs>
 
-The arguments to `createPlayerInput` are forward, sideways, yaw, pitch, jumping, sneaking, sprinting. This snippet has not been run in game, so check the behavior you need before relying on it.
+The arguments to `createPlayerInput` are forward, sideways, yaw, pitch, jumping, sneaking, and sprinting. Test movement helpers in single-player before relying on them.

@@ -5,11 +5,11 @@ description: Install the JsMacros Ruby companion mod and write macros as .rb fil
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
-Ruby support is a separate Fabric mod, [JsMacros Ruby](https://github.com/grepsedawk/jsmacros-ruby). It embeds JRuby and registers itself with JsMacros 26+ through the `jsmacros` Fabric entrypoint (see [extensions](/JSMacros/reference/extensions/)).
+Ruby support is a separate Fabric mod, [JsMacros Ruby](https://github.com/grepsedawk/jsmacros-ruby). It embeds JRuby and registers itself with JsMacros 26+ through the `jsmacros` Fabric entrypoint (see [extensions](/JSMacros/reference/extensions/)), so nothing goes in `config/jsMacros/Extensions/`.
 
 ## Install
 
-Current release is 1.2.0 (2026-12-09), one jar for Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4. Get `jsmacros-ruby-1.2.0.jar` from the [GitHub releases](https://github.com/grepsedawk/jsmacros-ruby/releases) or from the [JsMacros Ruby project on Modrinth](https://modrinth.com/mod/jsmacros-ruby).
+Current release is 1.2.0 (2026-12-09), one jar for Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, and 26.4. Get `jsmacros-ruby-1.2.0.jar` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-ruby/releases) or [Modrinth](https://modrinth.com/mod/jsmacros-ruby).
 
 Put these three jars in `mods/`:
 
@@ -48,6 +48,24 @@ end
 JsMacros.once("Tick", JavaWrapper.method_to_java(method(:on_tick)))
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+def on_tick(event, context):
+    Chat.log("tick")
+
+JsMacros.once("Tick", JavaWrapper.methodToJava(on_tick))
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    JsMacros::once("Tick", |_, _| Chat::log("tick"));
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
 The Ruby mod's own smoke script does the same thing with `puts` in the callback and `JsMacros.once("Tick", ...)`.
@@ -58,11 +76,11 @@ JsMacros hands every callback its full set of arguments (event and context for e
 
 A few details from the mod's source:
 
-- Every run gets a fresh JRuby runtime. Startup costs about 180 ms per script run (a figure from a comment in the mod's code, not something I measured), so a long-running script pays it once.
+- Every run gets a fresh JRuby runtime. Startup costs roughly 180 ms per script run (according to a note in the mod's source), so a long-running [service](/JSMacros/guides/services/) pays it once.
 - Ruby `Thread.new` threads are interrupted when the script is stopped.
 - Errors report the Ruby file and line number.
 - A predicate callback (for example a filter for `JsMacros.wait_for_event`) is true for anything except `nil` and `false`, which is Ruby's own rule.
 
-<Aside type="caution">
-I checked this page against the Ruby mod's source and release notes but did not run a Ruby script in game. Treat the snippets as the pattern, and report anything that behaves differently. The mod has no typings or documentation of its own beyond its README; the [API reference](/JSMacros/api/) is written for Java and JavaScript, so method names there are camelCase.
+<Aside type="note">
+The Ruby mod does not ship its own typings beyond its README. Because JRuby exposes the same Java API in snake_case, method names in the [API reference](/JSMacros/api/) appear as camelCase (with digit boundaries split, like `createDraw2D` becoming `create_draw2_d`). Report Ruby-specific behavior differences on [jsmacros-ruby](https://github.com/grepsedawk/jsmacros-ruby/issues).
 </Aside>

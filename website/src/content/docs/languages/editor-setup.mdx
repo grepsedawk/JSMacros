@@ -1,15 +1,15 @@
 ---
 title: Editor setup
-description: JsMacros autocomplete in VS Code, JetBrains editors and Neovim, for JavaScript or TypeScript.
+description: JsMacros autocomplete in VS Code, JetBrains editors, and Neovim, plus Python stubs.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-The headers give your editor autocomplete for `Chat`, `Player`, events and the rest of the JsMacros API. JavaScript works fine; you don't have to switch to TypeScript.
+The TypeScript headers give your editor autocomplete for `Chat`, `Player`, events, and the rest of the JsMacros API. JavaScript works fine; you don't have to switch to TypeScript.
 
 ## Download the headers
 
-Starting with the next release after 2.4.0, [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) will include `jsmacros-typescript-<profile>-<version>.zip` and `.tgz`. The mod uses one universal jar, but headers are generated separately for each Minecraft profile. Match both the mod version and Minecraft profile using the table below. Release 2.4.0 has no TypeScript archives; you can [generate them from matching source](/JSMacros/project/building/#generating-the-api-docs).
+Starting with 2.5.0, [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) include `jsmacros-typescript-<profile>-<version>.zip` and `.tgz`. The mod uses one universal jar, but headers are generated separately for each Minecraft profile. Match both the mod version and Minecraft profile using the table below. Release 2.4.0 has no TypeScript archives; you can [generate them from matching source](/JSMacros/project/building/#generating-the-api-docs).
 
 For the latest development headers, use these downloads:
 
@@ -129,7 +129,7 @@ In the mod's settings, enable **Use external editor**. The default command is `c
 
 ## Python
 
-The Python stubs now live in [jsmacros-python](https://github.com/grepsedawk/jsmacros-python). Open the [build workflow](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml) (you need to be signed in to GitHub to download artifacts), pick the last successful run on `main`, and grab the `jsmacros-python-stubs` artifact. It holds `JsMacrosAC/` and a `README.md`. The stubs are for IDE autocomplete only, not a runtime package. Guard imports so GraalPy skips them:
+Python autocomplete stubs ship in [jsmacros-python](https://github.com/grepsedawk/jsmacros-python). Download `jsmacros-python-stubs-1.0.0.zip` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases), or open the [build workflow](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml) (requires signing in to GitHub) for dev builds on `main` and grab the `jsmacros-python-stubs` artifact. It holds `JsMacrosAC/` and a `README.md`. The stubs are for IDE autocomplete only, not a runtime package. Guard imports so GraalPy skips them:
 
 ```python
 from typing import TYPE_CHECKING
@@ -138,6 +138,11 @@ if TYPE_CHECKING:
     from JsMacrosAC import *
 ```
 
-`TYPE_CHECKING` is true for the type checker and false at runtime, so the stubs don't replace the globals JsMacros provides. Ruby uses the same API in snake_case, but has no headers. See [Ruby scripting](/JSMacros/languages/ruby/).
+`TYPE_CHECKING` is true for the type checker and false at runtime, so the stubs don't replace the globals JsMacros provides.
 
-To generate the TypeScript headers yourself, see [building from source](/JSMacros/project/building/#generating-the-api-docs). The Python stub generator is in the jsmacros-python repo.
+To generate the TypeScript headers yourself, see [building from source](/JSMacros/project/building/#generating-the-api-docs). The Python stub generator lives in the `jsmacros-python` repo.
+
+## Ruby and Rust
+
+- **Ruby** uses the Java API in snake_case without standalone type headers. Check the [API reference](/JSMacros/api/) and [Ruby scripting](/JSMacros/languages/ruby/) for naming rules.
+- **Rust** compiles scripts against the `jsmacros` crate bundled inside the mod jar (`rustc --edition=2021`), and does not currently publish a standalone Cargo crate or generated stubs for `rust-analyzer`. Open a plain `.rs` editor and use [Rust scripting](/JSMacros/languages/rust/#using-the-full-jsmacros-and-java-api) together with the [API reference](/JSMacros/api/) for generated `jsmacros::api` signatures.

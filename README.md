@@ -5,7 +5,7 @@
 <h1 align="center">JsMacros 26+</h1>
 
 <p align="center">
-  Script the Minecraft client in JavaScript, Ruby or Python.
+  Script the Minecraft client in JavaScript, Ruby, Python, or Rust.
 </p>
 
 <p align="center">
@@ -49,15 +49,16 @@ while (GlobalVars.getBoolean(name)) {
 }
 ```
 
-`GlobalVars` keeps the flag between runs, so pressing the key again stops the loop. The [docs](https://grepsedawk.github.io/JSMacros/) walk through events, threads, services, rendering and the full API from there.
+`GlobalVars` keeps the flag between runs, so pressing the key again stops the loop. The [docs](https://grepsedawk.github.io/JSMacros/) walk through events, threads, services, rendering, and the full API from there.
 
 See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/install/#minecraft-version-differences) for 26.3+ brewing and furnace API limits, and [surfaces](https://grepsedawk.github.io/JSMacros/guides/rendering/#surfaces) for depth-tested layering.
 
 ## Languages
 
 - **JavaScript** runs on GraalJS and is bundled in the jar.
-- **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
-- **Python** comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python). Sign in to GitHub, open the latest successful [build on `main`](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml?query=branch%3Amain), and download the `jsmacros-python` artifact. Unzip it and put the jar in `mods` next to JsMacros. Python 1.0.0 requires JsMacros 2.5.x and Java 25. Unlike Ruby, it doesn't need Fabric Language Kotlin.
+- **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) ([GitHub](https://github.com/grepsedawk/jsmacros-ruby)), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
+- **Python** comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) (`v1.0.0`), a companion mod bundling GraalPy 24.0.1 and LLVM (dev builds also appear on [`main`](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml?query=branch%3Amain); submitted to Modrinth, awaiting review). Python 1.0.0 requires JsMacros 2.5.x, Java 25, and Fabric Loader 0.19.3+, and does not need Fabric Language Kotlin.
+- **Rust** comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.1.0`, early stage; artifact downloads are on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml) and Modrinth review is pending). Put the jar in `mods` and keep `rustc` 1.80+ on your Minecraft launcher's `PATH`. It targets JsMacros 2.4+ with the Rust 2021 standard library and needs no Fabric Language Kotlin.
 
 As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Extensions`. Extensions now come from Fabric mods, so if you used the old Python extension jar, delete it and install the Python mod instead.
 
@@ -65,7 +66,7 @@ As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Exten
 
 [Editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
 
-For [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) after 2.4.0, download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` for your mod version and Minecraft profile. The 2.4.0 release has no TypeScript archives. The editor setup page also has development downloads and links to the Python stubs.
+For [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0, download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` for your mod version and Minecraft profile. Release 2.4.0 has no TypeScript archives. The [editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) page also has development header downloads and Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)).
 
 ## Development
 

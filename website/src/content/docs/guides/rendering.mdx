@@ -19,7 +19,7 @@ A [Draw2D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw
 | `addItem(x, y, id)` | [Item](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Item/), by id like `"minecraft:diamond"` or an ItemStackHelper |
 | `addImage(...)` | [Image](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Image/), from a registered texture id and a region of it |
 
-Colors are `0xRRGGBB` numbers. Each `add*` returns the element, so you can keep it and change it later with setters like `setText`, `setColor` or `moveTo`. There are matching `remove*` calls on the layer, and `setVisible(false)` hides the whole layer without unregistering it.
+Colors are `0xRRGGBB` numbers. Each `add*` returns the element, so you can keep it and change it later with setters like `setText`, `setColor`, or `moveTo`. There are matching `remove*` calls on the layer, and `setVisible(false)` hides the whole layer without unregistering it.
 
 `addText` and `setText` measure the text on the Minecraft thread, so the width is ready when the call returns. Like `Client.waitTick`, the wait lets your script's other callbacks run in the meantime. Text builders measure the same way, so the same applies to them. If your script is in a [joined event](/JSMacros/guides/threads-and-ticks/#joined-events-and-the-waittick-error), release the event lock before calling any of these. Otherwise the call throws because Minecraft is waiting for your script. Measuring also throws in one script's callback when another script calls that callback directly, for example through a function shared in `GlobalVars`. A `JsMacros.runScript` completion callback can measure, since the finished script no longer needs its turn. A `JsMacros.waitForEvent` filter or `runBeforeWaiting` callback can't: the thread that fired the event waits for it, and that may be the Minecraft thread.
 
@@ -53,9 +53,45 @@ hud.register
 event.unregister_on_stop(false, hud)
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+hud = Hud.createDraw2D()
+
+def on_init(d):
+    d.addRect(2, 2, 90, 14, 0x000000, 128)
+    d.addText("hello", 5, 5, 0xFFFFFF, True)
+    d.addItem(2, 18, "minecraft:diamond")
+
+hud.setOnInit(JavaWrapper.methodToJava(on_init))
+hud.register()
+
+event.unregisterOnStop(False, hud)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let hud = jsmacros::api::Hud::create_draw2_d();
+    let (on_init, _on_init) = JsMacros::wrap(|args| {
+        let d = &args[0];
+        d.call("addRect", &[2.into(), 2.into(), 90.into(), 14.into(), 0x000000.into(), 128.into()]);
+        d.call("addText", &["hello".into(), 5.into(), 5.into(), 0xFFFFFF.into(), true.into()]);
+        d.call("addItem", &[2.into(), 18.into(), "minecraft:diamond".into()]);
+        Value::Null
+    });
+    hud.call("setOnInit", &[on_init]);
+    hud.call("register", &[]);
+
+    Java::root("event").call("unregisterOnStop", &[false.into(), hud]);
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
-The last line only works in a [service](/JSMacros/guides/services/), where `event` is an [EventService](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/). It unregisters the layer when the service stops, and the service won't end on its own while something is set to unregister. Layers live in a global list, and I found no code that removes one when a plain script finishes, so call `hud.unregister()` yourself there.
+The last line only works in a [service](/JSMacros/guides/services/), where `event` is an [EventService](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/). It unregisters the layer when the service stops, and the service won't end on its own while something is set to unregister. Layers live in a global list and are not removed automatically when a plain script ends, so call `hud.unregister()` yourself there.
 
 ### Updating on resize with setOnInit
 
@@ -106,6 +142,73 @@ JsMacros.on("Tick", JavaWrapper.method_to_java(on_tick.method(:call)))
 event.unregister_on_stop(true, hud)
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+import math
+
+hud = Hud.createDraw2D()
+label = None
+
+def on_init(d):
+    global label
+    label = d.addText("", 4, d.getHeight() - 12, 0xFFFFFF, True)
+
+hud.setOnInit(JavaWrapper.methodToJava(on_init))
+hud.register()
+
+def on_tick(_e, _ctx):
+    p = Player.getPlayer()
+    if label is not None and p is not None:
+        label.setText(f"{math.floor(p.getX())} {math.floor(p.getY())} {math.floor(p.getZ())}")
+
+JsMacros.on("Tick", JavaWrapper.methodToJava(on_tick))
+
+event.unregisterOnStop(True, hud)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+use std::sync::{Arc, Mutex};
+
+fn main() {
+    let hud = jsmacros::api::Hud::create_draw2_d();
+    let label: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
+
+    let init_label = Arc::clone(&label);
+    let (on_init, _on_init) = JsMacros::wrap(move |args| {
+        let d = &args[0];
+        let height = d.call("getHeight", &[]).as_i32().unwrap_or(240);
+        let elem = d.call(
+            "addText",
+            &["".into(), 4.into(), (height - 12).into(), 0xFFFFFF.into(), true.into()],
+        );
+        *init_label.lock().unwrap() = Some(elem);
+        Value::Null
+    });
+    hud.call("setOnInit", &[on_init]);
+    hud.call("register", &[]);
+
+    let tick_label = Arc::clone(&label);
+    JsMacros::on("Tick", move |_, _| {
+        let elem = tick_label.lock().unwrap().clone();
+        if let (Some(elem), Some(p)) = (elem, Player::get_player()) {
+            let pos = p.pos();
+            let text = format!(
+                "{} {} {}",
+                pos.x.floor() as i64,
+                pos.y.floor() as i64,
+                pos.z.floor() as i64
+            );
+            elem.call("setText", &[text.into()]);
+        }
+    });
+
+    Java::root("event").call("unregisterOnStop", &[true.into(), hud]);
+    JsMacros::run();
+}
+```
+  </TabItem>
 </Tabs>
 
 Here `unregisterOnStop(true, hud)` passes `true` as the first argument, so the Tick listener is turned off when the service stops, along with the layer. `setOnFailInit` takes a function that receives the error text if the init function throws.
@@ -135,6 +238,26 @@ hud.text_builder("Low health")
    .shadow(true)
    .scale(1.5)
    .build_and_add
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+hud.textBuilder("Low health") \
+    .pos(10, 30) \
+    .color(255, 64, 64) \
+    .shadow(True) \
+    .scale(1.5) \
+    .buildAndAdd()
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+hud.call("textBuilder", &["Low health".into()])
+    .call("pos", &[10.into(), 30.into()])
+    .call("color", &[255.into(), 64.into(), 64.into()])
+    .call("shadow", &[true.into()])
+    .call("scale", &[1.5.into()])
+    .call("buildAndAdd", &[]);
 ```
   </TabItem>
 </Tabs>
@@ -186,9 +309,63 @@ d3d.register
 event.unregister_on_stop(false, d3d)
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+d3d = Hud.createDraw3D()
+p = Player.getPlayer()
+pos = p.getBlockPos()
+
+d3d.addBox(pos.getX(), pos.getY() - 1, pos.getZ(), pos.getX() + 1, pos.getY(), pos.getZ() + 1, 0x00FF00, 0x00FF00, False)
+
+zombies = World.getEntities("minecraft:zombie")
+if zombies.size() > 0:
+    d3d.addEntityTraceLine(zombies.get(0), 0xFF0000)
+
+d3d.register()
+event.unregisterOnStop(False, d3d)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let d3d = jsmacros::api::Hud::create_draw3_d();
+    let p = Java::root("Player").call("getPlayer", &[]);
+    let pos = p.call("getBlockPos", &[]);
+    let x = pos.call("getX", &[]).as_i32().unwrap_or(0) as f64;
+    let y = pos.call("getY", &[]).as_i32().unwrap_or(0) as f64;
+    let z = pos.call("getZ", &[]).as_i32().unwrap_or(0) as f64;
+
+    d3d.call(
+        "addBox",
+        &[
+            x.into(),
+            (y - 1.0).into(),
+            z.into(),
+            (x + 1.0).into(),
+            y.into(),
+            (z + 1.0).into(),
+            0x00FF00.into(),
+            0x00FF00.into(),
+            false.into(),
+        ],
+    );
+
+    let zombies = Java::root("World").call("getEntities", &["minecraft:zombie".into()]);
+    if zombies.call("size", &[]).as_i32().unwrap_or(0) > 0 {
+        let first = zombies.call("get", &[0.into()]);
+        d3d.call("addEntityTraceLine", &[first, 0xFF0000.into()]);
+    }
+
+    d3d.call("register", &[]);
+    Java::root("event").call("unregisterOnStop", &[false.into(), d3d]);
+}
+```
+  </TabItem>
 </Tabs>
 
-Each of the 3D elements also has a builder on the Draw3D: `boxBuilder()` (also `boxBuilder(x, y, z)` for a single block), `lineBuilder()`, `traceLineBuilder()`, `entityTraceLineBuilder()` and `surfaceBuilder()`. Chain setters and finish with `buildAndAdd()`. Trace lines draw over terrain by default, walls included:
+Each of the 3D elements also has a builder on the Draw3D: `boxBuilder()` (also `boxBuilder(x, y, z)` for a single block), `lineBuilder()`, `traceLineBuilder()`, `entityTraceLineBuilder()`, and `surfaceBuilder()`. Chain setters and finish with `buildAndAdd()`. Trace lines draw over terrain by default, walls included:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -207,13 +384,29 @@ d3d.trace_line_builder
    .build_and_add
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+d3d.traceLineBuilder() \
+    .pos(100, 64, 100) \
+    .color(255, 255, 0) \
+    .buildAndAdd()
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+d3d.call("traceLineBuilder", &[])
+    .call("pos", &[100.into(), 64.into(), 100.into()])
+    .call("color", &[255.into(), 255.into(), 0.into()])
+    .call("buildAndAdd", &[]);
+```
+  </TabItem>
 </Tabs>
 
 `TraceLine.Builder.alwaysOnTop(true)` draws the line over terrain in 2.3.0; `false` lets terrain hide it. `EntityTraceLine.Builder.alwaysOnTop` uses the same convention.
 
 ### Surfaces
 
-A [Surface](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Surface/) is a flat panel placed in the world that you fill with Draw2D elements (text, rectangles, items), so you can put a sign or a label anywhere. A surface is a Draw2D itself, so it has the same `addText`, `addRect` and `addItem` calls, with coordinates in the panel's own units.
+A [Surface](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Surface/) is a flat panel placed in the world that you fill with Draw2D elements (text, rectangles, items), so you can put a sign or a label anywhere. A surface is a Draw2D itself, so it has the same `addText`, `addRect`, and `addItem` calls, with coordinates in the panel's own units.
 
 `size(width, height)` is in blocks. `minSubdivisions(n)` sets how many drawing units the shorter side has, so `size(2, 1)` with `minSubdivisions(100)` gives you a panel 200 units wide and 100 tall, where an element at x=0 to 200 spans the full 2 blocks. The default is 1, which is almost never what you want, so set it.
 
@@ -252,9 +445,46 @@ sign.add_text("Base", 10, 10, 0xFFFFFF, true)
 d3d.register
 ```
   </TabItem>
+  <TabItem label="Python">
+```python
+d3d = Hud.createDraw3D()
+
+sign = d3d.surfaceBuilder() \
+    .pos(100, 66, 100) \
+    .size(2, 1) \
+    .minSubdivisions(100) \
+    .rotateToPlayer(True) \
+    .buildAndAdd()
+
+sign.addRect(0, 0, 200, 100, 0x202020, 200)
+sign.addText("Base", 10, 10, 0xFFFFFF, True)
+
+d3d.register()
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+fn main() {
+    let d3d = jsmacros::api::Hud::create_draw3_d();
+
+    let sign = d3d
+        .call("surfaceBuilder", &[])
+        .call("pos", &[100.0.into(), 66.0.into(), 100.0.into()])
+        .call("size", &[2.0.into(), 1.0.into()])
+        .call("minSubdivisions", &[100.into()])
+        .call("rotateToPlayer", &[true.into()])
+        .call("buildAndAdd", &[]);
+
+    sign.call("addRect", &[0.into(), 0.into(), 200.into(), 100.into(), 0x202020.into(), 200.into()]);
+    sign.call("addText", &["Base".into(), 10.into(), 10.into(), 0xFFFFFF.into(), true.into()]);
+
+    d3d.call("register", &[]);
+}
+```
+  </TabItem>
 </Tabs>
 
-`rotateToPlayer(true)` turns the panel to face you each frame. You can instead set a fixed angle with `xRotation`, `yRotation` and `zRotation` (or `rotation(x, y, z)`), and `bindToEntity(entity)` with `boundOffset(x, y, z)` makes it follow an entity. `renderBack` (on by default) draws the back face too.
+`rotateToPlayer(true)` turns the panel to face you each frame. You can instead set a fixed angle with `xRotation`, `yRotation`, and `zRotation` (or `rotation(x, y, z)`), and `bindToEntity(entity)` with `boundOffset(x, y, z)` makes it follow an entity. `renderBack` (on by default) draws the back face too.
 
 Lighting has 3 modes:
 
@@ -262,6 +492,6 @@ Lighting has 3 modes:
 - `worldLight()` samples block and sky light at the panel's position every frame, so it dims in dark places and at night.
 - `light(blockLight, skyLight)` pins it to fixed levels, each 0 to 15.
 
-The same 3 are available on a built Surface as `setFullBrightLight()`, `setWorldLight()` and `setLight(block, sky)`.
+The same 3 are available on a built Surface as `setFullBrightLight()`, `setWorldLight()`, and `setLight(block, sky)`.
 
 For layered depth-tested surfaces, give overlapping elements distinct z-index values. Elements at exactly the same depth can z-fight at some camera angles. `zIndex(scale)` on the surface builder sets how far, in blocks, each element z-index step offsets it; the default is 0.001. Changing the scale alone does not separate elements with the same z-index.

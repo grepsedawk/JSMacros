@@ -1,6 +1,6 @@
 ---
 title: Building from source
-description: Build the mod, run a dev client, generate the API docs and build this site.
+description: Build the mod, run a dev client, generate the API docs, and build this site.
 ---
 
 You need a JDK to launch Gradle (21 works), and the build uses a JDK 25 toolchain. Gradle provisions that toolchain if it cannot find one.
@@ -17,7 +17,7 @@ These commands use the current source on `main`. To reproduce an older release, 
 
 ## Minecraft profiles
 
-Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3` or `26.4`. The default is `26.4`. The 26.1 profile covers Minecraft 26.1, 26.1.1 and 26.1.2. Each profile writes build products to `build/<profile>/` and distributable jars and docs to `dist/<profile>/`.
+Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3`, or `26.4`. The default is `26.4`. The 26.1 profile covers Minecraft 26.1, 26.1.1, and 26.1.2. Each profile writes build products to `build/<profile>/` and distributable jars and docs to `dist/<profile>/`.
 
 ```sh
 ./gradlew check createDist checkProfileArtifacts -PmcProfile=26.2
@@ -53,7 +53,7 @@ Leave off `--python-jar` to check JavaScript alone. Leave off both `--python-jar
 
 ## Generating the API docs
 
-The Python autocomplete generator and the Python mod are built in [jsmacros-python](https://github.com/grepsedawk/jsmacros-python), not here.
+The companion language mods live in separate repositories ([jsmacros-ruby](https://github.com/grepsedawk/jsmacros-ruby), [jsmacros-python](https://github.com/grepsedawk/jsmacros-python), and [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust)), including Python autocomplete stub generation (`jsmacros-python`) and the Rust API generator (`jsmacros-rust`), not here.
 
 The generated reference (HTML and TypeScript headers) is assembled by two Gradle tasks:
 
