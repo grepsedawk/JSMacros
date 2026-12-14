@@ -102,4 +102,4 @@ GitHub also gets `jsmacros-typescript-<profile>-<version>.zip` and `.tgz` for ea
 
 A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
 
-The Modrinth project description syncs from the player section of `README.md`, between the exact `---` and `## Development` delimiters, followed by the latest stable GitHub release notes. It updates when `README.md` or `scripts/modrinth-description.mjs` changes on `main`, after a successful stable release, or through a manual run of the description workflow. Use absolute links in that README section so they work on Modrinth.
+The Modrinth project listing syncs from `README.md` (title, tagline, and the player section between `---` and `## Development`), `src/fabric/resources/fabric.mod.json` (`name` and `contact` URLs), `src/main/resources/assets/jsmacros/icon.png`, and the latest stable GitHub release notes. It updates when those files or `scripts/modrinth-description.mjs` change on `main`, after a successful stable release, or through a manual run of the description workflow. Use absolute links in that README section so they work on Modrinth.

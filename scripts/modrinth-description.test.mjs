@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { latestStableRelease, projectBody } from './modrinth-description.mjs';
+import { latestStableRelease, projectBody, projectPatch } from './modrinth-description.mjs';
 
 const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const modMeta = JSON.parse(readFileSync(new URL('../src/fabric/resources/fabric.mod.json', import.meta.url), 'utf8'));
 const release = { tag_name: 'v1.2.3', html_url: 'https://example.org/releases/v1.2.3', published_at: '2026-01-01T00:00:00Z', body: 'Fixed `Chat.log`.' };
 
 test('Modrinth shows the player guide, absolute links, and release notes', () => {
@@ -14,6 +18,55 @@ test('Modrinth shows the player guide, absolute links, and release notes', () =>
     assert.doesNotMatch(body, /## Development|<img|\]\((?!https:\/\/|#)/);
     assert.ok(body.endsWith(`[v1.2.3](${release.html_url})\n\nFixed \`Chat.log\`.`));
     assert.ok(projectBody(readme, { ...release, body: null }).endsWith(`(${release.html_url})`));
+});
+
+test('projectPatch builds full Modrinth metadata from README and fabric.mod.json', () => {
+    const patch = projectPatch(readme, release, modMeta);
+    assert.equal(patch.title, 'JsMacros 26+');
+    assert.ok(patch.description.length >= 3 && patch.description.length <= 256);
+    assert.equal(patch.source_url, 'https://github.com/grepsedawk/JSMacros');
+    assert.equal(patch.issues_url, 'https://github.com/grepsedawk/JSMacros/issues');
+    assert.equal(patch.wiki_url, 'https://grepsedawk.github.io/JSMacros/');
+    assert.match(patch.body, /## Getting started/);
+
+    assert.throws(() => projectPatch(readme.replace(/<h1 align="center">[^<]+<\/h1>/, ''), release, modMeta), /title/);
+    assert.throws(() => projectPatch(readme.replace(/<h1 align="center">[^<]+<\/h1>/, `<h1 align="center">${'A'.repeat(65)}</h1>`), release, { ...modMeta, name: 'A'.repeat(65) }), /3-64/);
+    assert.throws(() => projectPatch(readme, release, { ...modMeta, name: 'Other Mod' }), /does not match/);
+    assert.throws(() => projectPatch(readme.replace(/<\/h1>\s*<p align="center">[\s\S]*?<\/p>/, '</h1>\n<p align="center">x</p>'), release, modMeta), /tagline/);
+    assert.throws(() => projectPatch(readme.replace(/<\/h1>\s*<p align="center">[\s\S]*?<\/p>/, `</h1>\n<p align="center">${'a'.repeat(257)}</p>`), release, modMeta), /tagline/);
+    assert.throws(() => projectPatch(readme.replace(/<\/h1>\s*<p align="center">[\s\S]*?<\/p>/, '</h1>\n<p align="center">[link](https://example.com)</p>'), release, modMeta), /tagline/);
+    assert.throws(() => projectPatch(readme, release, { ...modMeta, contact: undefined }), /https:\/\//);
+    assert.throws(() => projectPatch(readme, release, { ...modMeta, contact: { ...modMeta.contact, sources: 'https://' } }), /https:\/\//);
+    assert.throws(() => projectPatch(readme, release, { ...modMeta, contact: { ...modMeta.contact, issues: 'https://example.com/bad space' } }), /https:\/\//);
+    assert.throws(() => projectPatch(readme, release, { ...modMeta, contact: { ...modMeta.contact, homepage: 'http://example.com' } }), /https:\/\//);
+});
+
+test('Modrinth icon matches fabric.mod.json and satisfies PNG limits', () => {
+    assert.equal(modMeta.icon, 'assets/jsmacros/icon.png');
+    const iconBytes = readFileSync(new URL(`../src/main/resources/${modMeta.icon}`, import.meta.url));
+    assert.ok(iconBytes.length > 0 && iconBytes.length <= 262144);
+    assert.equal(iconBytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+});
+
+test('CLI outputs full project patch with 3 args and body-only with 2 args', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jsm-modrinth-'));
+    try {
+        const releaseFile = join(dir, 'releases.json');
+        writeFileSync(releaseFile, JSON.stringify([[release]]));
+        const scriptPath = new URL('./modrinth-description.mjs', import.meta.url).pathname;
+        const readmePath = new URL('../README.md', import.meta.url).pathname;
+        const modJsonPath = new URL('../src/fabric/resources/fabric.mod.json', import.meta.url).pathname;
+
+        const full = JSON.parse(execFileSync(process.execPath, [scriptPath, readmePath, releaseFile, modJsonPath], { encoding: 'utf8' }));
+        assert.equal(full.title, 'JsMacros 26+');
+        assert.equal(full.source_url, 'https://github.com/grepsedawk/JSMacros');
+        assert.ok(full.body.includes('## Getting started'));
+
+        const legacy = JSON.parse(execFileSync(process.execPath, [scriptPath, readmePath, releaseFile], { encoding: 'utf8' }));
+        assert.deepEqual(Object.keys(legacy), ['body']);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('refuse to replace the project page with an incomplete guide or prerelease', () => {
