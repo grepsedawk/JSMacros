@@ -5,32 +5,36 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.reflect.ClassPath;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import it.unimi.dsi.fastutil.ints.IntList;
-import it.unimi.dsi.fastutil.objects.Object2BooleanArrayMap;
-import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
-import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.BundleDelimiterPacket;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.RunningOnDifferentThreadException;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
+import xyz.wagyourtail.doclet.DocletIgnore;
 import xyz.wagyourtail.doclet.DocletReplaceParams;
 import xyz.wagyourtail.doclet.DocletReplaceReturn;
 import xyz.wagyourtail.jsmacros.api.math.Pos3D;
@@ -44,7 +48,6 @@ import xyz.wagyourtail.jsmacros.core.MethodWrapper;
 import xyz.wagyourtail.jsmacros.core.helpers.BaseHelper;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.security.PublicKey;
 import java.time.Instant;
 import java.util.Arrays;
@@ -65,15 +68,10 @@ import java.util.stream.Stream;
  */
 @SuppressWarnings("unused")
 public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
-    private static final Minecraft mc = Minecraft.getInstance();
-
     /**
      * Don't touch this here!
      */
     public static final Map<Class<? extends Packet<?>>, Function<FriendlyByteBuf, ? extends Packet<?>>> BUFFER_TO_PACKET = new HashMap<>();
-    private static final Object2IntMap<Class<? extends Packet<?>>> PACKET_IDS = new Object2IntArrayMap<>();
-    private static final Object2IntMap<Class<? extends Packet<?>>> PACKET_STATES = new Object2IntArrayMap<>();
-    private static final Object2BooleanMap<Class<? extends Packet<?>>> PACKET_SIDES = new Object2BooleanArrayMap<>();
     /**
      * These names are subject to change and only exist for convenience.
      */
@@ -83,51 +81,49 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
     @Nullable
     private final Packet<?> packet;
     private final ByteBuf original;
+    private final ConnectionProtocol protocol;
 
     public PacketByteBufferHelper() {
-        super(getBuffer(null));
-        this.packet = null;
-        this.original = base.copy();
+        this(new FriendlyByteBuf(Unpooled.buffer()));
     }
 
     public PacketByteBufferHelper(FriendlyByteBuf base) {
         super(base);
         this.packet = null;
+        this.protocol = ConnectionProtocol.PLAY;
         this.original = base.copy();
     }
 
     public PacketByteBufferHelper(Packet<?> packet) {
-        super(getBuffer(packet));
+        this(packet, PacketProtocols.registryAccess(), ConnectionProtocol.PLAY);
+    }
+
+    @DocletIgnore
+    public PacketByteBufferHelper(Packet<?> packet, RegistryAccess registries, ConnectionProtocol protocol) {
+        super(new RegistryFriendlyByteBuf(Unpooled.buffer(), registries));
         this.packet = packet;
-        base.markReaderIndex();
-        base.markWriterIndex();
-
-        // get the PacketCodec static field and use it to write
-        try {
-            Class<?> packetClass = packet.getClass();
-            Field f = Arrays.stream(packetClass.getFields()).filter(e -> e.getType().isAssignableFrom(StreamCodec.class)).findFirst().orElseThrow();
-            StreamCodec<FriendlyByteBuf, Packet<?>> codec = (StreamCodec<FriendlyByteBuf, Packet<?>>) f.get(null);
-            codec.encode(base, packet);
-        } catch (IllegalAccessException e) {
-            throw new RuntimeException(e);
+        this.protocol = protocol;
+        if (PacketProtocols.hasCodec(packet.getClass())) {
+            PacketProtocols.encode((RegistryFriendlyByteBuf) base, packet, protocol);
         }
-
         this.original = base.copy();
     }
 
-    private static FriendlyByteBuf getBuffer(Packet<?> packet) {
-        ByteBuf buffer = Unpooled.buffer();
-        return new FriendlyByteBuf(buffer);
-    }
-
     /**
+     * Reads from the current reader index and advances it. Packets that have no standalone
+     * encoding, such as bundles, are returned unchanged.
+     *
      * @return the packet for this buffer or {@code null} if no packet was used to create this
      * helper.
      * @since 1.8.4
      */
     @Nullable
     public Packet<?> toPacket() {
-        return packet == null ? null : toPacket(packet.getClass());
+        if (packet == null) {
+            return null;
+        }
+        Class<? extends Packet> packetClass = packet.getClass();
+        return BUFFER_TO_PACKET.containsKey(packetClass) || PacketProtocols.hasCodec(packetClass) ? toPacket(packetClass) : packet;
     }
 
     /**
@@ -138,63 +134,90 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      */
     @DocletReplaceParams("packetName: PacketName")
     public Packet<?> toPacket(String packetName) {
-        return toPacket(PACKETS.get(packetName));
+        return toPacket(packetClass(packetName));
     }
 
     /**
+     * Reads from the current reader index and advances it.
+     *
      * @param clazz the class of the packet to return
      * @return the packet for this buffer.
      * @since 1.8.4
      */
     public Packet<?> toPacket(Class<? extends Packet> clazz) {
-        return BUFFER_TO_PACKET.get(clazz).apply(base);
+        Function<FriendlyByteBuf, ? extends Packet<?>> factory = BUFFER_TO_PACKET.get(clazz);
+        if (factory != null) {
+            return factory.apply(base);
+        }
+        base = PacketProtocols.registryBuffer(base);
+        return PacketProtocols.decode((RegistryFriendlyByteBuf) base, clazz, protocol);
+    }
+
+    private static Class<? extends Packet<?>> packetClass(String packetName) {
+        Class<? extends Packet<?>> packetClass = PACKETS.get(packetName);
+        if (packetClass == null) {
+            throw new IllegalArgumentException("Unknown packet name: " + packetName);
+        }
+        return packetClass;
     }
 
     /**
+     * Packets that exist in several network states report the play state.
+     *
      * @param packetClass the class of the packet to get the id for
-     * @return the id of the packet.
+     * @return the id of the packet, or {@code -1} if the packet is not part of any protocol.
      * @since 1.8.4
      */
     public int getPacketId(Class<? extends Packet<?>> packetClass) {
-        return PACKET_IDS.getInt(packetClass);
+        PacketProtocols.Info info = PacketProtocols.info(packetClass);
+        return info == null ? -1 : info.id();
     }
 
     /**
+     * Packets that exist in several network states report the play state.
+     *
      * @param packetClass the class of the packet to get the id for
-     * @return the id of the network state the packet belongs to.
+     * @return the id of the network state the packet belongs to, or {@code -1} if the packet is
+     * not part of any protocol.
      * @since 1.8.4
      */
     public int getNetworkStateId(Class<? extends Packet<?>> packetClass) {
-        return PACKET_STATES.getInt(packetClass);
+        PacketProtocols.Info info = PacketProtocols.info(packetClass);
+        return info == null ? -1 : info.protocol().ordinal();
     }
 
     /**
      * @param packetClass the class to get the side for
-     * @return {@code true} if the packet is clientbound, {@code false} if it is serverbound.
+     * @return {@code true} if the packet is clientbound, {@code false} if it is serverbound or
+     * not part of any protocol.
      * @since 1.8.4
      */
     public boolean isClientbound(Class<? extends Packet<?>> packetClass) {
-        return PACKET_SIDES.getBoolean(packetClass);
+        PacketProtocols.Info info = PacketProtocols.info(packetClass);
+        return info != null && info.flow() == PacketFlow.CLIENTBOUND;
     }
 
     /**
      * @param packetClass the class to get the id for
-     * @return {@code true} if the packet is serverbound, {@code false} if it is clientbound.
+     * @return {@code true} if the packet is serverbound, {@code false} if it is clientbound or
+     * not part of any protocol.
      * @since 1.8.4
      */
     public boolean isServerbound(Class<? extends Packet<?>> packetClass) {
-        return !PACKET_SIDES.getBoolean(packetClass);
+        PacketProtocols.Info info = PacketProtocols.info(packetClass);
+        return info != null && info.flow() == PacketFlow.SERVERBOUND;
     }
 
     /**
-     * Send a packet of the given type, created from this buffer, to the server.
+     * Sends this helper's packet to the server, reading edited bytes from index 0 without
+     * changing the reader index.
      *
      * @return self for chaining.
      * @since 1.8.4
      */
     public PacketByteBufferHelper sendPacket() {
         if (packet != null) {
-            Minecraft.getInstance().getConnection().send(toPacket());
+            send(replayPacket());
         }
         return this;
     }
@@ -204,8 +227,9 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @return self for chaining.
      * @since 1.8.4
      */
+    @DocletReplaceParams("packetName: PacketName")
     public PacketByteBufferHelper sendPacket(String packetName) {
-        return sendPacket(PACKETS.get(packetName));
+        return sendPacket(packetClass(packetName));
     }
 
     /**
@@ -216,17 +240,20 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PacketByteBufferHelper sendPacket(Class<? extends Packet<?>> clazz) {
-        Minecraft.getInstance().getConnection().send(toPacket(clazz));
+        send(toPacket(clazz));
         return this;
     }
 
     /**
+     * Handles this helper's packet as if the server sent it, reading edited bytes from index 0
+     * without changing the reader index.
+     *
      * @return self for chaining.
      * @since 1.8.4
      */
     public PacketByteBufferHelper receivePacket() {
         if (packet != null) {
-            ((Packet<ClientGamePacketListener>) packet).handle(Minecraft.getInstance().getConnection());
+            handle(replayPacket());
         }
         return this;
     }
@@ -239,9 +266,7 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      */
     @DocletReplaceParams("packetName: PacketName")
     public PacketByteBufferHelper receivePacket(String packetName) {
-        if (packet != null) {
-            ((Packet<ClientGamePacketListener>) toPacket(packetName)).handle(Minecraft.getInstance().getConnection());
-        }
+        handle(toPacket(packetName));
         return this;
     }
 
@@ -251,10 +276,45 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PacketByteBufferHelper receivePacket(Class<? extends Packet> clazz) {
-        if (packet != null) {
-            ((Packet<ClientGamePacketListener>) toPacket(clazz)).handle(Minecraft.getInstance().getConnection());
-        }
+        handle(toPacket(clazz));
         return this;
+    }
+
+    private Packet<?> replayPacket() {
+        int readerIndex = base.readerIndex();
+        try {
+            base.readerIndex(0);
+            return toPacket();
+        } finally {
+            base.readerIndex(readerIndex);
+        }
+    }
+
+    void send(Packet<?> packet) {
+        connection(packet, PacketFlow.SERVERBOUND).send(packet);
+    }
+
+    private static ClientPacketListener connection(Packet<?> packet, PacketFlow flow) {
+        PacketProtocols.requireCompatible(packet.getClass(), ConnectionProtocol.PLAY, flow);
+        Minecraft mc = Minecraft.getInstance();
+        ClientPacketListener connection = mc == null ? null : mc.getConnection();
+        if (connection == null) {
+            throw new IllegalStateException("No active play connection");
+        }
+        PacketProtocols.requireCompatible(packet.getClass(), connection.protocol(), flow);
+        return connection;
+    }
+
+    // Off the render thread, vanilla handlers queue themselves and throw this, just as Connection expects.
+    void handle(Packet<?> packet) {
+        if (packet instanceof BundleDelimiterPacket<?>) {
+            throw new UnsupportedOperationException("Bundle delimiters must be handled by the network pipeline");
+        }
+        ClientPacketListener connection = connection(packet, PacketFlow.CLIENTBOUND);
+        try {
+            ((Packet<ClientGamePacketListener>) packet).handle(connection);
+        } catch (RunningOnDifferentThreadException ignored) {
+        }
     }
 
     /**
@@ -276,7 +336,8 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public PacketByteBufferHelper reset() {
-        base = new FriendlyByteBuf(original.copy());
+        base = base instanceof RegistryFriendlyByteBuf registryBuffer
+                ? Mc.registryBuffer(registryBuffer, original.copy()) : new FriendlyByteBuf(original.copy());
         return this;
     }
 
@@ -498,7 +559,11 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
      * @since 1.8.4
      */
     public long[] readLongArray(int maxSize) {
-        return base.readLongArray(); // TODO: does this exist?
+        int size = base.readVarInt();
+        if (size < 0 || size > maxSize || size > base.readableBytes() / Long.BYTES) {
+            throw new DecoderException("Invalid long array length: " + size + " (maximum " + maxSize + ")");
+        }
+        return base.readFixedSizeLongArray(new long[size]);
     }
 
     /**
@@ -1549,16 +1614,6 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
     }
 
     public static void init() {
-//        for (NetworkState state : NetworkState.values()) {
-//            for (NetworkSide side : NetworkSide.values()) {
-//                state.getPacketIdToPacketMap(side).forEach((id, packet) -> {
-//                    PACKET_IDS.put(packet, id);
-//                    PACKET_STATES.put(packet, state.ordinal());
-//                    PACKET_SIDES.put(packet, side == NetworkSide.CLIENTBOUND);
-//                });
-//            }
-//        }
-
         PACKETS.put("WorldBorderWarningTimeChangedS2CPacket", net.minecraft.network.protocol.game.ClientboundSetBorderWarningDelayPacket.class);
         PACKETS.put("SelectMerchantTradeC2SPacket", net.minecraft.network.protocol.game.ServerboundSelectTradePacket.class);
         PACKETS.put("SelectAdvancementTabS2CPacket", net.minecraft.network.protocol.game.ClientboundSelectAdvancementsTabPacket.class);
@@ -1760,12 +1815,76 @@ public class PacketByteBufferHelper extends BaseHelper<FriendlyByteBuf> {
         PACKETS.put("CustomReportDetailsS2CPacket", net.minecraft.network.protocol.common.ClientboundCustomReportDetailsPacket.class);
         PACKETS.put("ScoreboardScoreResetS2CPacket", net.minecraft.network.protocol.game.ClientboundResetScorePacket.class);
 
+        PACKETS.put("ClientboundClearDialogPacket", net.minecraft.network.protocol.common.ClientboundClearDialogPacket.class);
+        PACKETS.put("ClientboundShowDialogPacket", net.minecraft.network.protocol.common.ClientboundShowDialogPacket.class);
+        PACKETS.put("ClientboundCodeOfConductPacket", net.minecraft.network.protocol.configuration.ClientboundCodeOfConductPacket.class);
+        PACKETS.put("ClientboundDebugBlockValuePacket", net.minecraft.network.protocol.game.ClientboundDebugBlockValuePacket.class);
+        PACKETS.put("ClientboundDebugChunkValuePacket", net.minecraft.network.protocol.game.ClientboundDebugChunkValuePacket.class);
+        PACKETS.put("ClientboundDebugEntityValuePacket", net.minecraft.network.protocol.game.ClientboundDebugEntityValuePacket.class);
+        PACKETS.put("ClientboundDebugEventPacket", net.minecraft.network.protocol.game.ClientboundDebugEventPacket.class);
+        PACKETS.put("ClientboundEntityPositionSyncPacket", net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.class);
+        PACKETS.put("ClientboundGameRuleValuesPacket", net.minecraft.network.protocol.game.ClientboundGameRuleValuesPacket.class);
+        PACKETS.put("ClientboundGameTestHighlightPosPacket", net.minecraft.network.protocol.game.ClientboundGameTestHighlightPosPacket.class);
+        PACKETS.put("ClientboundLowDiskSpaceWarningPacket", net.minecraft.network.protocol.game.ClientboundLowDiskSpaceWarningPacket.class);
+        PACKETS.put("ClientboundMoveMinecartPacket", net.minecraft.network.protocol.game.ClientboundMoveMinecartPacket.class);
+        PACKETS.put("ClientboundPlayerRotationPacket", net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket.class);
+        PACKETS.put("ClientboundRecipeBookAddPacket", net.minecraft.network.protocol.game.ClientboundRecipeBookAddPacket.class);
+        PACKETS.put("ClientboundRecipeBookRemovePacket", net.minecraft.network.protocol.game.ClientboundRecipeBookRemovePacket.class);
+        PACKETS.put("ClientboundRecipeBookSettingsPacket", net.minecraft.network.protocol.game.ClientboundRecipeBookSettingsPacket.class);
+        PACKETS.put("ClientboundSetCursorItemPacket", net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket.class);
+        PACKETS.put("ClientboundSetPlayerInventoryPacket", net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket.class);
+        PACKETS.put("ClientboundTestInstanceBlockStatus", net.minecraft.network.protocol.game.ClientboundTestInstanceBlockStatus.class);
+        PACKETS.put("ClientboundTrackedWaypointPacket", net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket.class);
+        PACKETS.put("ServerboundCustomClickActionPacket", net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket.class);
+        PACKETS.put("ServerboundAcceptCodeOfConductPacket", net.minecraft.network.protocol.configuration.ServerboundAcceptCodeOfConductPacket.class);
+        PACKETS.put("ServerboundAttackPacket", net.minecraft.network.protocol.game.ServerboundAttackPacket.class);
+        PACKETS.put("ServerboundChangeGameModePacket", net.minecraft.network.protocol.game.ServerboundChangeGameModePacket.class);
+        PACKETS.put("ServerboundClientTickEndPacket", net.minecraft.network.protocol.game.ServerboundClientTickEndPacket.class);
+        PACKETS.put("ServerboundDebugSubscriptionRequestPacket", net.minecraft.network.protocol.game.ServerboundDebugSubscriptionRequestPacket.class);
+        PACKETS.put("ServerboundPickItemFromBlockPacket", net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket.class);
+        PACKETS.put("ServerboundPickItemFromEntityPacket", net.minecraft.network.protocol.game.ServerboundPickItemFromEntityPacket.class);
+        PACKETS.put("ServerboundPlayerLoadedPacket", net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket.class);
+        PACKETS.put("ServerboundSelectBundleItemPacket", net.minecraft.network.protocol.game.ServerboundSelectBundleItemPacket.class);
+        PACKETS.put("ServerboundSetGameRulePacket", net.minecraft.network.protocol.game.ServerboundSetGameRulePacket.class);
+        PACKETS.put("ServerboundSetTestBlockPacket", net.minecraft.network.protocol.game.ServerboundSetTestBlockPacket.class);
+        registerOptionalPacket("net.minecraft.network.protocol.game.ServerboundSpectatorActionPacket");
+        registerOptionalPacket("net.minecraft.network.protocol.game.ServerboundSpectateEntityPacket");
+        PACKETS.put("ServerboundTestInstanceBlockActionPacket", net.minecraft.network.protocol.game.ServerboundTestInstanceBlockActionPacket.class);
+
+        registerOptionalPacket("net.minecraft.network.protocol.common.ClientboundPostEffectsPacket");
+        registerOptionalPacket("net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket");
+        registerOptionalPacket("net.minecraft.network.protocol.game.ClientboundAddTransientBlockPacket");
+        registerOptionalPacket("net.minecraft.network.protocol.game.ClientboundSwingAnimationPacket");
+        registerOptionalPacket("net.minecraft.network.protocol.login.ClientboundApplyOptionsPacket");
+        registerOptionalPacket("net.minecraft.network.protocol.login.ServerboundOptionsAppliedPacket");
+
         PACKETS.forEach((name, clazz) -> PACKET_NAMES.put(clazz, name));
+    }
+
+    private static void registerOptionalPacket(String className) {
+        Class<? extends Packet<?>> packetClass = findPacketClass(className);
+        if (packetClass != null) {
+            PACKETS.put(packetClass.getSimpleName(), packetClass);
+        }
+    }
+
+    @Nullable
+    private static Class<? extends Packet<?>> findPacketClass(String className) {
+        try {
+            return (Class<? extends Packet<?>>) Class.forName(className, false, PacketByteBufferHelper.class.getClassLoader())
+                    .asSubclass(Packet.class);
+        } catch (ClassNotFoundException ignored) {
+            return null;
+        }
     }
 
     public static void main(String[] args) throws IOException {
         StringBuilder builder = new StringBuilder();
         PacketByteBufferHelper.init();
+        if (args.length == 1) {
+            java.nio.file.Files.write(java.nio.file.Path.of(args[0]), PACKETS.keySet().stream().sorted().toList());
+            return;
+        }
         ClassPath.from(PacketByteBufferHelper.class.getClassLoader())
                 .getTopLevelClassesRecursive("net.minecraft.network.protocol")
                 .stream()

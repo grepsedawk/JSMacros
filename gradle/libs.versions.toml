@@ -2,7 +2,7 @@
 java = "25"
 
 mixin = "0.8.7"
-mixin_extra = "0.3.2"
+mixin_extra = "0.5.4"
 
 asm = "9.10.1"
 prism4j = "2.0.0"

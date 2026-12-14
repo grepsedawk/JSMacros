@@ -1,5 +1,7 @@
 package xyz.wagyourtail.jsmacros.client.mixin.events;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
@@ -7,12 +9,6 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.EventRecvPacket;
 import xyz.wagyourtail.jsmacros.client.api.event.impl.EventSendPacket;
 
@@ -25,44 +21,31 @@ public class MixinConnection {
 
     @Shadow
     private Channel channel;
-    @Unique
-    private EventRecvPacket jsmacros$eventRecvPacket;
-    @Unique
-    private EventSendPacket jsmacros$eventSendPacket;
 
-    @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"), cancellable = true)
-    private void onReceivePacket(ChannelHandlerContext channelHandlerContext, Packet<?> packet, CallbackInfo ci) {
+    @WrapMethod(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V")
+    private void onReceivePacket(ChannelHandlerContext channelHandlerContext, Packet<?> packet, Operation<Void> original) {
         if (!channel.isOpen()) {
+            original.call(channelHandlerContext, packet);
             return;
         }
-        EventRecvPacket event = new EventRecvPacket(packet);
+        EventRecvPacket event = new EventRecvPacket(packet, ((Connection) (Object) this).getPacketListener());
         event.trigger();
-        if (event.isCanceled() || event.packet == null) {
-            ci.cancel();
+        Packet<?> forwarded = event.packet;
+        if (event.isCanceled() || forwarded == null) {
             return;
         }
-        jsmacros$eventRecvPacket = event;
+        original.call(channelHandlerContext, forwarded);
     }
 
-    @ModifyArg(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;genericsFtw(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;)V"), index = 0)
-    public Packet<?> modifyReceivedPacket(Packet<?> packet) {
-        return jsmacros$eventRecvPacket.packet;
-    }
-
-    @Inject(method = "sendPacket", at = @At("HEAD"), cancellable = true)
-    private void onSendPacket(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
-        EventSendPacket event = new EventSendPacket(packet);
+    @WrapMethod(method = "sendPacket")
+    private void onSendPacket(Packet<?> packet, ChannelFutureListener listener, boolean flush, Operation<Void> original) {
+        EventSendPacket event = new EventSendPacket(packet, ((Connection) (Object) this).getPacketListener());
         event.trigger();
-        if (event.isCanceled() || event.packet == null) {
-            ci.cancel();
+        Packet<?> forwarded = event.packet;
+        if (event.isCanceled() || forwarded == null) {
             return;
         }
-        jsmacros$eventSendPacket = event;
-    }
-
-    @ModifyVariable(method = "sendPacket", at = @At(value = "LOAD"), ordinal = 0, argsOnly = true)
-    public Packet<?> modifySendPacket(Packet<?> packet) {
-        return jsmacros$eventSendPacket.packet;
+        original.call(forwarded, listener, flush);
     }
 
 }

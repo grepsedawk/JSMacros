@@ -17,6 +17,12 @@ namespace TypeScriptRegression {
         const eventName: string = event.getEventName();
     }
     type GlobalEvent = Assert<Equal<typeof event, Events.BaseEvent | null>>;
+    const packetBuffer = Client.createPacketByteBuffer();
+    const packetNames = packetBuffer.getPacketNames();
+    type PacketNames = Assert<Equal<typeof packetNames, JavaList<PacketName>>>;
+    type KnownPacket = Assert<Equal<Extract<PacketName, "ClientboundEntityPositionSyncPacket">, "ClientboundEntityPositionSyncPacket">>;
+    packetBuffer.toPacket("CustomModPacket");
+
     type GlobalContext = Assert<NotAny<typeof context>>;
     type NonNullContext = Assert<Equal<Extract<typeof context, null>, never>>;
     type GlobalFile = Assert<Equal<typeof file, Packages.java.io.File | null>>;
