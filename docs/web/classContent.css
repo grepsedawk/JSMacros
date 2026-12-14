@@ -119,10 +119,6 @@ code {
     color: var(--typeLink-color);
 }
 
-.deadType {
-    color: #FF0000;
-}
-
 .primitiveType {
     color: var(--primitiveType-color);
     font-size: var(--primitiveType-font-size);

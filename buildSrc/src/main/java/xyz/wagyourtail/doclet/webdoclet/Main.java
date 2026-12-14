@@ -9,7 +9,6 @@ import xyz.wagyourtail.doclet.options.IgnoredItem;
 import xyz.wagyourtail.doclet.options.OutputDirectory;
 import xyz.wagyourtail.doclet.options.Version;
 import xyz.wagyourtail.doclet.webdoclet.options.Links;
-import xyz.wagyourtail.doclet.webdoclet.options.McVersion;
 import xyz.wagyourtail.doclet.webdoclet.parsers.ClassParser;
 
 import javax.lang.model.SourceVersion;
@@ -26,7 +25,6 @@ import java.util.Set;
 
 public class Main implements Doclet {
     public static Reporter reporter;
-    public static String mappingViewerURL;
     public static Elements elementUtils;
     public static DocTrees treeUtils;
     public static Types types;
@@ -47,7 +45,6 @@ public class Main implements Doclet {
     public Set<? extends Option> getSupportedOptions() {
         return Set.of(
                 new Version(),
-                new McVersion(),
                 new OutputDirectory(),
                 new Links(),
                 new IgnoredItem("-doctitle", 1),
@@ -63,7 +60,6 @@ public class Main implements Doclet {
 
     @Override
     public boolean run(DocletEnvironment environment) {
-        mappingViewerURL = "https://wagyourtail.xyz/Projects/MinecraftMappingViewer/App?mapping=INTERMEDIARY,YARN&version=" + McVersion.mcVersion + "&search=";
         elements = environment.getIncludedElements();
         treeUtils = environment.getDocTrees();
         types = environment.getTypeUtils();

@@ -453,7 +453,6 @@ val packTypeScript by tasks.registering(Tar::class) {
 }
 
 val generateWebDoc = docTask("generateWebDoc", "Generates the web documentation for the project", "webdoclet", "web/") {
-    (options as CoreJavadocOptions).addStringOption("mcv", minecraftVersion)
     (options as StandardJavadocDocletOptions).links("https://docs.oracle.com/javase/8/docs/api/", "https://www.javadoc.io/doc/org.slf4j/slf4j-api/1.7.30/", "https://javadoc.io/doc/com.neovisionaries/nv-websocket-client/latest/")
 }
 

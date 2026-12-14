@@ -69,7 +69,7 @@ public class FClient extends PerExecLibrary {
     }
 
     /**
-     * @return the raw minecraft client class, it may be useful to use <a target="_blank" href="https://wagyourtail.xyz/Projects/Minecraft%20Mappings%20Viewer/App">Minecraft Mappings Viewer</a> for this.
+     * @return the raw Minecraft client instance.
      * @since 1.0.0 (was in the {@code jsmacros} library until 1.2.9)
      */
     public Minecraft getMinecraft() {

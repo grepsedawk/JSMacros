@@ -434,25 +434,11 @@ public class ClassParser {
                 case LINK, LINK_PLAIN -> {
                     Element ele = Main.treeUtils.getElement(new DocTreePath(new DocTreePath(Main.treeUtils.getPath(el), Main.treeUtils.getDocCommentTree(el)), ((LinkTree) docTree).getReference()));
                     if (ele != null) {
-                        XMLBuilder link;
-                        Pair<String, Boolean> url = getURL(ele);
-
-                        s.append(link = new XMLBuilder("a", true).addStringOption("href", url.getKey()));
-
-                        if (List.of(ElementKind.INTERFACE, ElementKind.CLASS, ElementKind.ANNOTATION_TYPE, ElementKind.ENUM).contains(ele.getKind())) {
-                            link.append(getClassName((TypeElement) ele));
-                        } else {
-                            link.append(getClassName((TypeElement) ele.getEnclosingElement()), "#", ele.toString());
+                        XMLBuilder link = typeReference(ele);
+                        if (!(ele instanceof TypeElement)) {
+                            link.append("#", ele.toString());
                         }
-
-                        if (url.getValue()) {
-                            link.addStringOption("target", "_blank");
-                        }
-                        if (link.options.get("href").equals("\"\"")) {
-                            link.setClass("type deadType");
-                        } else {
-                            link.setClass("type");
-                        }
+                        s.append(link);
 
                     } else {
                         s.append(((LinkTree) docTree).getReference().getSignature());
@@ -479,17 +465,7 @@ public class ClassParser {
                 return parseType(((ArrayType) type).getComponentType()).append("[]");
             }
             case DECLARED -> {
-                Pair<String, Boolean> url = getURL(((DeclaredType) type).asElement());
-                builder.append(typeLink = new XMLBuilder("a", true).addStringOption("href", url.getKey()).append(getClassName((TypeElement) ((DeclaredType) type).asElement())));
-
-                if (url.getValue()) {
-                    typeLink.addStringOption("target", "_blank");
-                }
-                if (typeLink.options.get("href").equals("\"\"")) {
-                    typeLink.setClass("type deadType");
-                } else {
-                    typeLink.setClass("type");
-                }
+                builder.append(typeReference(((DeclaredType) type).asElement()));
 
                 List<? extends TypeMirror> params = ((DeclaredType) type).getTypeArguments();
                 if (params != null && !params.isEmpty()) {
@@ -529,6 +505,20 @@ public class ClassParser {
         return builder;
     }
 
+    private XMLBuilder typeReference(Element element) {
+        TypeElement owner = element instanceof TypeElement type ? type : (TypeElement) element.getEnclosingElement();
+        Pair<String, Boolean> url = getURL(element);
+        if (url.getKey().isEmpty()) {
+            return new XMLBuilder("span", true).setClass("type")
+                    .addStringOption("title", Main.elementUtils.getBinaryName(owner).toString()).append(getClassName(owner));
+        }
+        XMLBuilder link = new XMLBuilder("a", true).setClass("type").addStringOption("href", url.getKey());
+        if (url.getValue()) {
+            link.addStringOption("target", "_blank");
+        }
+        return link.append(getClassName(owner));
+    }
+
     private Pair<String, Boolean> getURL(Element type) {
         if (type.asType().getKind().isPrimitive()) {
             return new Pair<>("", false);
@@ -548,8 +538,6 @@ public class ClassParser {
                 return new Pair<>(s.toString(), false);
             } else if (Links.externalPackages.containsKey(pkg)) {
                 return new Pair<>(Links.externalPackages.get(pkg) + getClassName((TypeElement) clazz) + ".html", true);
-            } else if (pkg.startsWith("com.mojang") || pkg.startsWith("net.minecraft")) {
-                return new Pair<>(Main.mappingViewerURL + pkg.replaceAll("\\.", "/") + "/" + getClassName((TypeElement) clazz), true);
             } else {
                 return new Pair<>("", false);
             }

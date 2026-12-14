@@ -35,10 +35,9 @@
                         target="_blank">the Graal JavaScript Compatibility Docs</a>) for some raw java stuff you can do.
     <br>
     <br>
-    In the JS Compatibility docs, you may have noticed <code>Java.type</code> to directly grab java classes... to easier
-    facilitate this I have created a <a href="https://wagyourtail.xyz/Projects/MinecraftMappingViewer/App">Minecraft
-    Mapping Viewer</a> so you will be able to figure out the obfuscated (for fabric this is Yarn Intermediary) names of
-    the Minecraft classes/methods/functions you wish to use.
+    Starting with Minecraft 26.1, you can use Mojang's class names directly, like so:
+    <code>Java.type("net.minecraft.network.protocol.Packet")</code>.
+    Hover over a Minecraft type in the API docs to see its full name.
     Some classes may not work with <code>Java.type</code> in which case you can look at the <a
         href="xyz/wagyourtail/jsmacros/core/library/impl/FReflection.html">Reflection library</a>.
     <br>
