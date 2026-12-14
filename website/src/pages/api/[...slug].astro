@@ -21,7 +21,6 @@ const kindLabel = { library: 'Library', event: 'Event', class: 'Class' }[entry.k
 	<div class="api-meta">
 		<span class={`api-kind api-kind-${entry.kind}`}>{kindLabel}</span>
 		<code>{entry.qualified}</code>
-		<span class="api-version">v{api.version}</span>
 	</div>
 	{entry.kind === 'library' && (
 		<p class="api-hint">Available in every script as the global <code>{entry.alias}</code>.</p>
