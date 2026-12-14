@@ -4,7 +4,21 @@ name: Modrinth description
 on:
   push:
     branches: [main]
-    paths: [README.md, scripts/modrinth-description.mjs]
+    paths:
+      - README.md
+      - scripts/modrinth-description.mjs
+      - scripts/modrinth-description.test.mjs
+      - src/fabric/resources/fabric.mod.json
+      - src/main/resources/assets/jsmacros/icon.png
+      - .github/workflows/modrinth-description.yml
+  pull_request:
+    paths:
+      - README.md
+      - scripts/modrinth-description.mjs
+      - scripts/modrinth-description.test.mjs
+      - src/fabric/resources/fabric.mod.json
+      - src/main/resources/assets/jsmacros/icon.png
+      - .github/workflows/modrinth-description.yml
   workflow_dispatch:
   workflow_call:
     secrets:
@@ -14,31 +28,58 @@ on:
 permissions:
   contents: read
 
-concurrency: modrinth-description
-
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: modrinth-validate-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && 'main' || github.ref }}
+          persist-credentials: false
+      - name: Validate Modrinth metadata and icon
+        run: |
+          set -euo pipefail
+          icon="src/main/resources/assets/jsmacros/icon.png"
+          test -f "$icon"
+          size=$(wc -c < "$icon")
+          test "$size" -le 262144
+          test "$(head -c 8 "$icon" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a"
+          node --test scripts/modrinth-description.test.mjs
+
   sync:
+    needs: validate
     if: github.repository == 'grepsedawk/JSMacros' && (github.ref == 'refs/heads/main' || github.event_name == 'release')
     runs-on: ubuntu-latest
+    concurrency: modrinth-description
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
-      - name: Render the player guide and latest stable release
+      - name: Render Modrinth payload
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > release.json
-          node scripts/modrinth-description.mjs README.md release.json > patch.json
-      - name: Update the Modrinth project body
+          node scripts/modrinth-description.mjs README.md release.json src/fabric/resources/fabric.mod.json > patch.json
+      - name: Update the Modrinth project metadata and icon
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
+          set -euo pipefail
           if [ -z "$MODRINTH_TOKEN" ]; then
-            echo 'Skipping description sync: no Modrinth token configured.'
+            echo '::warning::Skipping Modrinth sync: no MODRINTH_TOKEN configured.'
             exit 0
           fi
-          curl -fsS -X PATCH -H "Authorization: $MODRINTH_TOKEN" \
-            -A 'Fabric mod description sync' -H 'Content-Type: application/json' \
-            --data-binary @patch.json https://api.modrinth.com/v2/project/XcnNwheM
+          api=https://api.modrinth.com/v2/project/XcnNwheM
+          ua='grepsedawk/JSMacros/modrinth-sync (https://github.com/grepsedawk/JSMacros)'
+          curl --fail-with-body --max-time 30 -sS -X PATCH -H "Authorization: $MODRINTH_TOKEN" \
+            -A "$ua" -H 'Content-Type: application/json' \
+            --data-binary @patch.json "$api"
+          curl --fail-with-body --max-time 30 -sS -X PATCH -H "Authorization: $MODRINTH_TOKEN" \
+            -A "$ua" -H 'Content-Type: image/png' \
+            --data-binary @src/main/resources/assets/jsmacros/icon.png "$api/icon?ext=png"

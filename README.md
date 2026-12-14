@@ -123,7 +123,7 @@ cd website && npm install && npm run dev
 
 Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the zip and npm-compatible `.tgz` of TypeScript headers for each profile. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
 
-The Modrinth project description comes from this README's player section, between `---` and `## Development`, followed by the latest stable GitHub release notes. It syncs when the README or `scripts/modrinth-description.mjs` changes on `main`, after a successful stable release, or when the description workflow is run manually. Keep those delimiters and use absolute links in the player section so they work on Modrinth too.
+The Modrinth project listing syncs from this README (title, tagline, and the player section between `---` and `## Development`), `src/fabric/resources/fabric.mod.json` (`name` and `contact` URLs), `src/main/resources/assets/jsmacros/icon.png`, and the latest stable GitHub release notes. It updates when those files or `scripts/modrinth-description.mjs` change on `main`, after a successful stable release, or when the description workflow is run manually. Keep those delimiters and use absolute links in the player section so they work on Modrinth too.
 
 ## License
 

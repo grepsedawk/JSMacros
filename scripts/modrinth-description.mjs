@@ -28,9 +28,58 @@ export function projectBody(readme, release) {
     return body;
 }
 
+function assertHttpsUrl(key, value) {
+    if (typeof value !== 'string' || /\s/.test(value)) {
+        throw new Error(`Expected https:// URL for ${key}`);
+    }
+    let parsed;
+    try {
+        parsed = new URL(value);
+    } catch {
+        throw new Error(`Expected https:// URL for ${key}`);
+    }
+    if (parsed.protocol !== 'https:' || !parsed.hostname) {
+        throw new Error(`Expected https:// URL for ${key}`);
+    }
+}
+
+export function projectPatch(readme, release, modMeta) {
+    const normalized = readme.replaceAll('\r\n', '\n');
+    const title = normalized.match(/<h1 align="center">([^<]+)<\/h1>/)?.[1].trim();
+    if (!title || title.length < 3 || title.length > 64) {
+        throw new Error('Expected centered README title heading (3-64 chars)');
+    }
+    if (title !== modMeta?.name) {
+        throw new Error(`README title "${title}" does not match fabric.mod.json name "${modMeta?.name}"`);
+    }
+    const description = normalized.match(/<\/h1>\s*<p align="center">([\s\S]*?)<\/p>/)?.[1]
+        .replace(/\s+/g, ' ').trim();
+    if (!description || description.length < 3 || description.length > 256 || /[<>]/.test(description) || /\]\(/.test(description)) {
+        throw new Error('Expected plain-text README tagline (3-256 chars) after title');
+    }
+    const contact = modMeta?.contact ?? {};
+    const source_url = contact.sources;
+    const issues_url = contact.issues;
+    const wiki_url = contact.homepage;
+    for (const [key, url] of Object.entries({ source_url, issues_url, wiki_url })) {
+        assertHttpsUrl(key, url);
+    }
+    return {
+        title,
+        description,
+        body: projectBody(readme, release),
+        source_url,
+        issues_url,
+        wiki_url,
+    };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const [readmePath, releasePath] = process.argv.slice(2);
+    const [readmePath, releasePath, modJsonPath] = process.argv.slice(2);
     const release = latestStableRelease(JSON.parse(readFileSync(releasePath, 'utf8')));
-    const body = projectBody(readFileSync(readmePath, 'utf8'), release);
-    console.log(JSON.stringify({ body }));
+    const readmeText = readFileSync(readmePath, 'utf8');
+    const payload = modJsonPath
+        ? projectPatch(readmeText, release, JSON.parse(readFileSync(modJsonPath, 'utf8')))
+        : { body: projectBody(readmeText, release) };
+    console.log(JSON.stringify(payload));
 }
