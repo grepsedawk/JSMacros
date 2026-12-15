@@ -3,6 +3,7 @@ import starlight from '@astrojs/starlight';
 import { loadApi } from './src/lib/api.mjs';
 
 const repo = 'https://github.com/grepsedawk/JSMacros';
+const isProduction = process.env.GITHUB_REPOSITORY === 'grepsedawk/JSMacros' && process.env.GITHUB_REF === 'refs/heads/main';
 
 const api = loadApi();
 const apiLinks = (kind) =>
@@ -19,6 +20,14 @@ export default defineConfig({
 			description: 'Script Minecraft with JavaScript, Ruby, Python, or Rust. A maintained fork of JsMacros for current Fabric versions.',
 			logo: { src: './src/assets/logo.png', alt: 'JsMacros 26+' },
 			favicon: '/favicon.png',
+			head: isProduction ? [{
+				tag: 'script',
+				attrs: {
+					type: 'module',
+					src: 'https://static.cloudflareinsights.com/beacon.min.js',
+					'data-cf-beacon': JSON.stringify({ token: 'aa3a0497841447f6bb255abf675475df' }),
+				},
+			}] : [],
 			social: [
 				{ icon: 'github', label: 'GitHub', href: repo },
 				{ icon: 'external', label: 'Modrinth', href: 'https://modrinth.com/mod/jsmacros-reloaded' },
