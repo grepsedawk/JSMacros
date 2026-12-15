@@ -7,6 +7,31 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 The TypeScript headers give your editor autocomplete for `Chat`, `Player`, events, and the rest of the JsMacros API. JavaScript works fine; you don't have to switch to TypeScript.
 
+## Install from npm
+
+Install [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) at the same version as your mod. For JsMacros 2.5.0:
+
+```sh
+npm install -D -E jsmacros-types@2.5.0
+```
+
+For TypeScript on Minecraft 26.4, this is enough for `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "types": ["jsmacros-types/26.4"],
+    "lib": ["ES2022"],
+    "skipLibCheck": true
+  }
+}
+```
+
+Replace `26.4` with your Minecraft profile. Use `26.1` for 26.1.1 and 26.1.2. Leaving off `/26.4` selects the newest profile in that package version. `skipLibCheck` skips errors inside the Java declarations. TypeScript still checks your scripts.
+
+For JavaScript, use the [project config below](#add-them-to-your-project) with the same `types` setting as above and remove `"types/index.d.ts"` from `include`. You don't need to import anything or download a zip. Remove any old headers to avoid loading two copies.
+
 ## Download the headers
 
 Starting with 2.5.0, [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) include `jsmacros-typescript-<profile>-<version>.zip` and `.tgz`. The mod uses one universal jar, but headers are generated separately for each Minecraft profile. Match both the mod version and Minecraft profile using the table below. Release 2.4.0 has no TypeScript archives; you can [generate them from matching source](/JSMacros/project/building/#generating-the-api-docs).
@@ -109,7 +134,7 @@ npx tsc --noEmit false --outDir build
 
 Point JsMacros at the emitted `.js` file. Keep compiled files in `build/`, out of `scripts/`. Plain global scripts share top-level names in TypeScript; wrap each script in a block if names clash across files.
 
-### Install through npm instead
+### Install a GitHub tarball instead
 
 Download the matching `.tgz`, then install that local file. Replace `VERSION` with the downloaded version in this 26.4 example:
 
@@ -117,7 +142,7 @@ Download the matching `.tgz`, then install that local file. Replace `VERSION` wi
 npm install --save-dev ./jsmacros-typescript-26.4-VERSION.tgz
 ```
 
-Set `"types": ["@jsmacros-reloaded/types"]` in your config and remove `types/index.d.ts` from `include`. Don't also keep the extracted headers. The tarball is hosted on GitHub, not the npm registry, and has no runtime code. No `import` is needed.
+Use the package name npm added to `devDependencies` as the only entry in `compilerOptions.types`, without a Minecraft profile suffix. Remove `types/index.d.ts` from `include` and any previously extracted headers.
 
 <Aside type="caution">
 The main JsMacros API is typed. Minecraft and JOML internals are permissive placeholders, and identifier aliases such as `ItemId` accept strings rather than checking registry contents. These aren't complete Minecraft mappings. See the [API reference](/JSMacros/api/) for method details.

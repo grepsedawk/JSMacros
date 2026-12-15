@@ -2,15 +2,45 @@
 
 # JsMacros TypeScript declarations
 
-Editor autocomplete and type checking for JsMacros JavaScript and TypeScript scripts. These files describe globals supplied by the mod, including `Chat`, `Player`, `World`, `JsMacros` and `JavaWrapper`. There is no JavaScript runtime in this package.
+Autocomplete and type checking for JavaScript and TypeScript scripts in [JsMacros 26+](https://github.com/grepsedawk/JSMacros). The mod supplies globals like `Chat` and `Player` at runtime. Don't import this package in your scripts.
 
-Starting with the next release after 2.4.0, [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) will attach `jsmacros-typescript-<profile>-<version>.zip` and `.tgz`. The mod uses one universal jar, but these archives are generated separately for each Minecraft profile. Match both your mod version and profile: `26.1` covers Minecraft 26.1, 26.1.1, and 26.1.2; `26.2`, `26.3`, and `26.4` each cover that version. The `jsmacros` field in `package.json` records the supported Minecraft versions.
+## Install from npm
 
-Release 2.4.0 has no TypeScript archives. The [editor setup page](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) has development downloads, which may be ahead of your release, or you can [generate headers from matching source](https://grepsedawk.github.io/JSMacros/project/building/#generating-the-api-docs). Replace the whole bundle when upgrading; do not combine it with older headers.
+Replace `VERSION` with your JsMacros version:
+
+```sh
+npm install -D -E jsmacros-types@VERSION
+```
+
+For TypeScript on Minecraft 26.4, start with this `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "types": ["jsmacros-types/26.4"],
+    "lib": ["ES2022"],
+    "skipLibCheck": true
+  }
+}
+```
+
+Pick one Minecraft profile in `compilerOptions.types`. For JavaScript, use the [project config below](#set-up-a-project) with the same profile:
+
+| Minecraft | Config |
+| --- | --- |
+| 26.1, 26.1.1, 26.1.2 | `"types": ["jsmacros-types/26.1"]` |
+| 26.2 | `"types": ["jsmacros-types/26.2"]` |
+| 26.3 | `"types": ["jsmacros-types/26.3"]` |
+| 26.4 | `"types": ["jsmacros-types/26.4"]` |
+
+`"types": ["jsmacros-types"]` uses the newest profile in the package. If you're switching from a zip, remove the old headers and `types/index.d.ts` from `include`.
 
 ## Set up a project
 
-Extract the zip into `types/` beside your `scripts/` folder. Keep it out of the project root so it can't overwrite your own files. Then add this config at the project root, as `jsconfig.json` for JavaScript or `tsconfig.json` for TypeScript:
+Save this as `jsconfig.json` for JavaScript or `tsconfig.json` for TypeScript. For npm, use the `types` setting above and remove `"types/index.d.ts"` from `include`.
+
+The example below uses the standalone zip from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases). Extract `jsmacros-typescript-<profile>-<version>.zip` into `types/` beside your `scripts/` folder:
 
 ```json
 {
@@ -51,15 +81,15 @@ Run the emitted `.js` files from `build/` in JsMacros. The mod does not execute 
 
 Java methods that take a functional interface accept a Java object implementing it, such as `JavaWrapper.methodToJava(...)` where `MethodWrapper` implements that interface. Plain JavaScript functions are accepted only for synchronous `java.util` collection and map operations, `Optional`, sequential stream pipelines on the script's thread, and `File.list`. `File.listFiles` needs a real `FileFilter` or `FilenameFilter`, because Graal can't choose between them for a plain function. Threads, thread pools, event listeners and other APIs that keep a callback need a wrapper. The types can't tell a parallel stream from a sequential one, so plain functions in `parallelStream()`, `.parallel()` or any pipeline finished on another thread will fail at runtime.
 
-## Install the tarball
+## Install a GitHub tarball instead
 
-Download the npm-compatible `.tgz` for your profile and mod version. Replace `VERSION` with the downloaded version in this 26.4 example:
+The `.tgz` on each GitHub release contains just one profile. Replace `VERSION` with the downloaded version in this 26.4 example:
 
 ```sh
 npm install --save-dev ./jsmacros-typescript-26.4-VERSION.tgz
 ```
 
-Set `"types": ["@jsmacros-reloaded/types"]` in your `jsconfig.json` or `tsconfig.json` and remove `types/index.d.ts` from `include`. You do not need both installations. The package is distributed through GitHub, not the npm registry. Do not import it from a script; its declarations describe globals that already exist at runtime.
+Use the package name npm added to `devDependencies` as the only entry in `compilerOptions.types`, without a Minecraft profile suffix. Remove `types/index.d.ts` from `include` and any previously extracted headers.
 
 ## Coverage
 

@@ -74,7 +74,17 @@ npm run test:package --prefix docs/typescript -- ../../build/26.4/docs/typescrip
 
 The zip is a standalone editor bundle. The `.tgz` is an npm-compatible, declarations-only package with `types` pointing at `index.d.ts`. Both land in `build/<profile>/distributions/`, named `jsmacros-typescript-<profile>-<version>`. `createDist` includes both archives. The checks exercise API calls and expected type errors for each profile; the Java compatibility declarations still require `skipLibCheck`.
 
-[Editor setup](/JSMacros/languages/editor-setup/) covers using the bundles. No npm registry publishing is configured.
+The [npm package](https://www.npmjs.com/package/jsmacros-types) combines all profiles for one mod version. From a checkout with the same Minecraft profiles as the release, download the release tarballs and test the combined package:
+
+```sh
+version=2.5.0
+npm ci --prefix docs/typescript
+gh release download "v$version" -R grepsedawk/JSMacros -p 'jsmacros-typescript-*.tgz' -D "dist/release-$version"
+node scripts/pack-npm-types.mjs dist/release-"$version"/*.tgz
+npm run test:package --prefix docs/typescript -- "../../dist/npm/jsmacros-types-$version.tgz"
+```
+
+The commands above only build and test the tarball. See [editor setup](/JSMacros/languages/editor-setup/#install-from-npm) for how to pick a profile.
 
 ## Building this site
 
@@ -98,8 +108,10 @@ JSMACROS_API_DIR=../build/26.4/docs/web npm run build
 
 A release is cut by publishing a GitHub Release whose tag is `vX.Y.Z`. The older `vX.Y.Z+<mc>` form is also accepted; the workflow strips the `+<mc>` part to get the mod version. It runs `check createDist checkProfileArtifacts` for all 4 profiles, merges the profile jars into `jsmacros-<version>-fabric.jar`, and validates that universal jar. The same validated jar goes to GitHub and Modrinth.
 
-GitHub also gets `jsmacros-typescript-<profile>-<version>.zip` and `.tgz` for each profile. These stay profile-specific even though the mod jar is universal. Release 2.4.0 has none attached.
+GitHub also gets `jsmacros-typescript-<profile>-<version>.zip` and `.tgz` for each profile. CI combines the tarballs into one `jsmacros-types` package and tests the default and per-profile entry points on TypeScript 6 and 7. Once GitHub has the release files, `release.yml` publishes that same tested package to npm using [trusted publishing](https://docs.npmjs.com/trusted-publishers/). No npm token is needed.
 
-A version with `-alpha` is published as alpha, any other `-` suffix as beta, and a plain version as a release.
+A stable release gets npm's `latest` tag if it's newer than the current `latest`. Older stable releases get `backport`. A version with `-alpha` uses `alpha`. Other version suffixes and releases marked as prereleases on GitHub use `beta`.
+
+Promoting a published prerelease on GitHub won't move the npm tags. Publish `v2.6.0-rc.1` as a prerelease, for example, then publish `v2.6.0` separately. Rerunning a release skips an identical npm tarball and fails if that version already has different contents.
 
 The Modrinth project listing syncs from `README.md` (title, tagline, and the player section between `---` and `## Development`), `src/fabric/resources/fabric.mod.json` (`name` and `contact` URLs), `src/main/resources/assets/jsmacros/icon.png`, and the latest stable GitHub release notes. It updates when those files or `scripts/modrinth-description.mjs` change on `main`, after a successful stable release, or through a manual run of the description workflow. Use absolute links in that README section so they work on Modrinth.
