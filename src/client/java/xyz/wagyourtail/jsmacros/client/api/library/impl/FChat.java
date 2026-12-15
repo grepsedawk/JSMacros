@@ -33,7 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Functions for interacting with chat.
+ * Use Chat.log to show a message locally or Chat.say to send it to the server.
  * <p>
  * An instance of this class is passed to scripts as the {@code Chat} variable.
  *

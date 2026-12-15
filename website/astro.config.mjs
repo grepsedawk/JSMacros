@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { loadApi } from './src/lib/api.mjs';
 
+const site = 'https://jsmacros.com';
 const repo = 'https://github.com/grepsedawk/JSMacros';
 const isProduction = process.env.GITHUB_REPOSITORY === 'grepsedawk/JSMacros' && process.env.GITHUB_REF === 'refs/heads/main';
 
@@ -13,21 +14,29 @@ const apiLinks = (kind) =>
 		.map((entry) => ({ label: entry.title, link: `/api/${entry.slug}/` }));
 
 export default defineConfig({
-	site: 'https://jsmacros.com',
+	site,
 	integrations: [
 		starlight({
 			title: 'JsMacros 26+',
 			description: 'Script Minecraft with JavaScript, Ruby, Python, or Rust. A maintained fork of JsMacros for current Fabric versions.',
-			logo: { src: './src/assets/logo.png', alt: 'JsMacros 26+' },
+			logo: { src: './src/assets/logo-small.webp', alt: '' },
 			favicon: '/favicon.png',
-			head: isProduction ? [{
-				tag: 'script',
-				attrs: {
-					type: 'module',
-					src: 'https://static.cloudflareinsights.com/beacon.min.js',
-					'data-cf-beacon': JSON.stringify({ token: 'aa3a0497841447f6bb255abf675475df' }),
-				},
-			}] : [],
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: `${site}/social.png` } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'JsMacros 26+ logo' } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: `${site}/social.png` } },
+				{ tag: 'meta', attrs: { name: 'twitter:image:alt', content: 'JsMacros 26+ logo' } },
+				...(isProduction ? [{
+					tag: 'script',
+					attrs: {
+						type: 'module',
+						src: 'https://static.cloudflareinsights.com/beacon.min.js',
+						'data-cf-beacon': JSON.stringify({ token: 'aa3a0497841447f6bb255abf675475df' }),
+					},
+				}] : []),
+			],
 			social: [
 				{ icon: 'github', label: 'GitHub', href: repo },
 				{ icon: 'external', label: 'Modrinth', href: 'https://modrinth.com/mod/jsmacros-reloaded' },

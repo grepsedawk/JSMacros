@@ -5,7 +5,7 @@ import xyz.wagyourtail.jsmacros.core.library.Library;
 import xyz.wagyourtail.jsmacros.core.library.PerExecLibrary;
 
 /**
- * Functions for getting and using raw java classes, methods and functions.
+ * Read the current time in milliseconds or pause the script for a set number of milliseconds.
  * <p>
  * An instance of this class is passed to scripts as the {@code Time} variable.
  *

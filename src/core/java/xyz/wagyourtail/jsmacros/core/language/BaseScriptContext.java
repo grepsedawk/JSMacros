@@ -135,8 +135,7 @@ public abstract class BaseScriptContext<T> {
     }
 
     /**
-     * Binds the current thread for a callback dispatch. Non-pool (engine) threads
-     * are tracked in {@link #borrowedThreads}; see that field for why.
+     * Binds the current thread for a callback. Closing the script won't interrupt a borrowed engine thread.
      *
      * @return is a newly bound thread
      */

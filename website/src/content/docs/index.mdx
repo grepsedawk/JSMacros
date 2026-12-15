@@ -1,6 +1,15 @@
 ---
 title: JsMacros 26+
-description: Script Minecraft with JavaScript, Ruby, Python, or Rust. A maintained fork of JsMacros for current Fabric versions.
+description: Write Minecraft macros in JavaScript, Ruby, Python, or Rust on Fabric. Install JsMacros 26+, try a script, or look up an event in the API reference.
+head:
+  - tag: title
+    content: JsMacros 26+ docs | Minecraft scripting on Fabric
+  - tag: meta
+    attrs: { property: 'og:type', content: website }
+  - tag: script
+    attrs: { type: application/ld+json }
+    content: |
+      {"@context":"https://schema.org","@type":"WebSite","name":"JsMacros 26+","url":"https://jsmacros.com/"}
 template: splash
 hero:
   title: JsMacros 26+
@@ -86,7 +95,7 @@ fn main() {
 
 <CardGrid>
   <Card title="Events and triggers" icon="rocket">
-    Run a script on a key press or on any of the game events. [Read the guide](/guides/events/).
+    [Run a script when a game event fires](/guides/events/) or [bind it to a key](/guides/keybinds/).
   </Card>
   <Card title="Drawing" icon="pencil">
     Put text, shapes, and items on the HUD and in the world. [Rendering guide](/guides/rendering/).
@@ -117,6 +126,7 @@ fn main() {
 ## Start here
 
 <LinkCard title="Install the mod" description="Download the single jar for Minecraft 26.1 to 26.4 and drop it in mods." href="/start/install/" />
+<LinkCard title="Set up editor autocomplete" description="Get JavaScript and TypeScript declarations or Python stubs for your editor." href="/languages/editor-setup/" />
 
 ## Where this came from
 
