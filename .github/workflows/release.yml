@@ -155,6 +155,65 @@ jobs:
           printf '%s  %s\n' "$VALIDATED_UNIVERSAL_SHA256" "${MAIN[0]}" | sha256sum --check --strict
           gh release upload "$TAG" release-assets/*.{jar,zip,tgz} --clobber
 
+  publish-npm:
+    name: Publish TypeScript declarations to npm
+    concurrency:
+      group: publish-npm
+      queue: max
+    needs: [version, upload-release-assets]
+    if: github.repository == 'grepsedawk/JSMacros'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-types
+          path: dist/npm
+
+      - name: Publish the tested tarball
+        env:
+          MOD_VERSION: ${{ needs.version.outputs.mod_version }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="dist/npm/jsmacros-types-$MOD_VERSION.tgz"
+          tar -xOzf "$package" package/package.json | jq -e --arg version "$MOD_VERSION" \
+            '.name == "jsmacros-types" and .version == $version'
+
+          registry=https://registry.npmjs.org
+          existing=$(curl -fsS "$registry/jsmacros-types" | jq -er --arg version "$MOD_VERSION" \
+            '.versions | objects | .[$version].dist.integrity // ""')
+          if [[ -n "$existing" ]]; then
+            integrity="sha512-$(openssl dgst -sha512 -binary "$package" | openssl base64 -A)"
+            if [[ "$existing" != "$integrity" ]]; then
+              echo "::error::jsmacros-types@$MOD_VERSION already exists with different contents"
+              exit 1
+            fi
+            echo "jsmacros-types@$MOD_VERSION is already published"
+            exit 0
+          fi
+
+          if [[ "$CHANNEL" != release ]]; then
+            tag=$CHANNEL
+          elif [[ "$PRERELEASE" == true ]]; then
+            tag=beta
+          else
+            tag=$(curl -fsS "$registry/-/package/jsmacros-types/dist-tags" | jq -er --arg version "$MOD_VERSION" '
+              def parts: split(".") | map(tonumber);
+              if ($version | parts) > (.latest | parts) then "latest" else "backport" end
+            ')
+          fi
+          npm publish "$package" --tag "$tag" --access public --ignore-scripts --registry="$registry/"
+
   sync-description:
     needs: [version, upload-release-assets, publish-modrinth]
     if: ${{ needs.version.outputs.channel == 'release' && !github.event.release.prerelease }}

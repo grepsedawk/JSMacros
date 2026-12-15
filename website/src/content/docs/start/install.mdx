@@ -46,7 +46,9 @@ Starting with 2.5.0, extensions are only loaded from Fabric mods. Jars in `confi
 
 ## Editor autocomplete
 
-[Editor setup](/JSMacros/languages/editor-setup/) has TypeScript headers for JavaScript autocomplete and TypeScript scripts, plus Python IDE stubs. Starting with 2.5.0, GitHub releases include a zip and npm-compatible `.tgz` for each Minecraft profile. These are editor files, not mods: choose the profile for your Minecraft version, and match the mod version too. Release 2.4.0 has no TypeScript archives.
+For JavaScript autocomplete and TypeScript scripts, install [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) in your scripts project. Match the package version to your JsMacros version, then [pick your Minecraft profile](/JSMacros/languages/editor-setup/#install-from-npm) in `jsconfig.json` or `tsconfig.json`.
+
+Starting with 2.5.0, GitHub releases also include a zip and `.tgz` for each Minecraft profile. Keep these files out of `mods/`. [Editor setup](/JSMacros/languages/editor-setup/) covers both installation methods and Python IDE stubs.
 
 ## Updating
 

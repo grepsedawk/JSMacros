@@ -66,7 +66,9 @@ As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Exten
 
 [Editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
 
-For [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0, download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` for your mod version and Minecraft profile. Release 2.4.0 has no TypeScript archives. The [editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) page also has development header downloads and Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)).
+For JsMacros 2.5.0, run `npm install --save-dev --save-exact jsmacros-types@2.5.0`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://grepsedawk.github.io/JSMacros/languages/editor-setup/#install-from-npm).
+
+You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) page also has development header downloads and Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)).
 
 ## Development
 
@@ -122,7 +124,7 @@ The docs site lives in [`website/`](website) (Astro Starlight). The API referenc
 cd website && npm install && npm run dev
 ```
 
-Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the zip and npm-compatible `.tgz` of TypeScript headers for each profile. More detail is on the [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page.
+Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the zip and `.tgz` of TypeScript headers for each profile. The release workflow combines those headers into [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) and publishes it to npm at the mod version. See [building from source](https://grepsedawk.github.io/JSMacros/project/building/) for details.
 
 The Modrinth project listing syncs from this README (title, tagline, and the player section between `---` and `## Development`), `src/fabric/resources/fabric.mod.json` (`name` and `contact` URLs), `src/main/resources/assets/jsmacros/icon.png`, and the latest stable GitHub release notes. It updates when those files or `scripts/modrinth-description.mjs` change on `main`, after a successful stable release, or when the description workflow is run manually. Keep those delimiters and use absolute links in the player section so they work on Modrinth too.
 

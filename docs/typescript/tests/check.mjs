@@ -49,14 +49,17 @@ assert.deepEqual(documentedConfigs('```json\r\n{}\r\n```'), ['{}\r\n']);
 function checkDocumentedConfigs(compiler, name, document) {
     const blocks = documentedConfigs(readFileSync(document, "utf8"));
     assert(blocks.length > 0, `${name} has no JSON project config`);
-    blocks.forEach((config, index) => {
-        JSON.parse(config);
+    const { jsmacros: { profile } } = JSON.parse(readFileSync(join(bundle, "package.json"), "utf8"));
+    blocks.forEach((block, index) => {
+        const config = block.replace("jsmacros-types/26.4", `jsmacros-types/${profile}`);
+        const npm = JSON.parse(config).compilerOptions.types.length > 0;
         const project = mkdtempSync(join(temporary, `${name}-${index}-`));
-        mkdirSync(join(project, "scripts"), { recursive: true });
-        cpSync(bundle, join(project, "types"), { recursive: true });
+        const scripts = npm ? project : join(project, "scripts");
+        mkdirSync(scripts, { recursive: true });
+        cpSync(bundle, join(project, npm ? `node_modules/jsmacros-types/${profile}` : "types"), { recursive: true });
         writeFileSync(join(project, "tsconfig.json"), config);
-        writeFileSync(join(project, "scripts/hello.ts"), 'const greeting: string = "hello";\nChat.log(greeting);\nif (event !== null) Chat.log(event.getEventName());\n');
-        writeFileSync(join(project, "scripts/greet.js"), 'Chat.log(Player.getPlayer() === null ? "menu" : "world");\n');
+        writeFileSync(join(scripts, "hello.ts"), 'const greeting: string = "hello";\nChat.log(greeting);\nif (event !== null) Chat.log(event.getEventName());\n');
+        if (!npm) writeFileSync(join(scripts, "greet.js"), 'Chat.log(Player.getPlayer() === null ? "menu" : "world");\n');
         const result = spawnSync(process.execPath, [compiler, "--noEmit", "false", "--outDir", "build", "--pretty", "false"], {
             cwd: project,
             encoding: "utf8",
@@ -67,7 +70,7 @@ function checkDocumentedConfigs(compiler, name, document) {
         const script = readFileSync(join(project, "build/hello.js"), "utf8");
         assert(script.includes("Chat.log(greeting)"), `${name} config ${index} must emit the script body`);
         assertGlobalScript(script);
-        assert(existsSync(join(project, "build/greet.js")), `${name} config ${index} must emit JavaScript scripts`);
+        if (!npm) assert(existsSync(join(project, "build/greet.js")), `${name} config ${index} must emit JavaScript scripts`);
     });
     console.log(`${name} project config passed`);
 }
