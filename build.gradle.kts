@@ -395,12 +395,12 @@ val generateTypeScriptMetadata by tasks.registering {
         val metadata = mapOf(
             "name" to "@jsmacros-reloaded/types",
             "version" to project.version.toString(),
-            "description" to "TypeScript declarations for JsMacros on Minecraft $mcProfile",
+            "description" to "TypeScript declarations for JsMacros 26+ on Minecraft $mcProfile",
             "types" to "./index.d.ts",
             "files" to listOf("index.d.ts", "headers/*.d.ts", "README.md", "LICENSE", "LICENSE-MIT"),
             "license" to "MPL-2.0 AND MIT",
             "repository" to mapOf("type" to "git", "url" to "https://github.com/grepsedawk/JSMacros.git"),
-            "homepage" to "https://grepsedawk.github.io/JSMacros/languages/editor-setup/",
+            "homepage" to "https://jsmacros.com/languages/editor-setup/",
             "jsmacros" to mapOf("profile" to mcProfile, "minecraftVersions" to supportedMinecraftVersions)
         )
         directory.resolve("package.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)) + "\n")
@@ -576,7 +576,7 @@ val modrinthToken = providers.gradleProperty("modrinth_token")
     .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
 
 fun modrinthChangelog(): String = """
-    JsMacros ${project.version} for Fabric on Minecraft ${allMinecraftVersions.joinToString()}. Replace your previous JsMacros jar.
+    JsMacros 26+ ${project.version} for Fabric on Minecraft ${allMinecraftVersions.joinToString()}. Replace your previous JsMacros jar.
 
     Full changelog: https://github.com/grepsedawk/JsMacros/releases/tag/v${project.version}
 """.trimIndent()
@@ -591,7 +591,7 @@ publishMods {
             minecraftVersions.addAll(allMinecraftVersions)
             modLoaders.set(listOf("fabric"))
             version.set("${project.version}+fabric")
-            displayName.set("JsMacros ${project.version} (Fabric)")
+            displayName.set("JsMacros 26+ ${project.version} (Fabric)")
             changelog.set(modrinthChangelog())
             type.set(releaseType)
             file.set(universalJar)

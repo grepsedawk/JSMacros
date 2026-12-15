@@ -2,9 +2,9 @@
   "jsmacros.loadconfigfail": "配置加载失败，如果存在则备份旧文件",
   "jsmacros.saveconfigfail": "配置保存失败",
   "jsmacros.profilesloaded": "已被加载的文件：",
-  "jsmacros.title": "JS Macros",
-  "key.category.jsmacros.title": "JS Macros",
-  "jsmacros.menu": "JS Macros GUI",
+  "jsmacros.title": "JsMacros 26+",
+  "key.category.jsmacros.title": "JsMacros 26+",
+  "jsmacros.menu": "JsMacros 26+ GUI",
   "jsmacros.keys": "按键",
   "jsmacros.default": "默认",
   "jsmacros.events": "事件",
@@ -33,7 +33,7 @@
   "jsmacros.stopped": "已停止",
   "jsmacros.disablewithscreen": "当任意界面开启时，禁用按键宏",
   "jsmacros.about": "关于",
-  "jsmacros.aboutinfo": "JS Macros\n作者: WagYourTail\n\n我的世界的 Javascript 宏模组。\n\n如需帮助，请参考网站或加入 Discord！",
+  "jsmacros.aboutinfo": "JsMacros 26+\n作者: WagYourTail\n\n我的世界的 Javascript 宏模组。\n\n如需帮助，请参考网站或加入 Discord！",
   "jsmacros.back": "返回",
   "jsmacros.erroropening": "打开文件时发生错误... \n\n",
   "jsmacros.save": "保存",
@@ -120,5 +120,5 @@
   "jsmacros.event.sound": "声音",
   "jsmacros.event.tick": "游戏刻",
   "jsmacros.event.title": "标题",
-  "jsmacros.chat.tag.modified": "这条信息已经被Js macros修改过了"
+  "jsmacros.chat.tag.modified": "这条信息已经被JsMacros 26+修改过了"
 }

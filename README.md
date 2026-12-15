@@ -9,22 +9,22 @@
 </p>
 
 <p align="center">
-  <a href="https://grepsedawk.github.io/JSMacros/"><img alt="Docs" src="https://img.shields.io/badge/docs-grepsedawk.github.io%2FJSMacros-e0565f"></a>
+  <a href="https://jsmacros.com/"><img alt="Docs" src="https://img.shields.io/badge/docs-jsmacros.com-e0565f"></a>
   <a href="https://modrinth.com/mod/jsmacros-reloaded"><img alt="Modrinth downloads" src="https://img.shields.io/modrinth/dt/jsmacros-reloaded?logo=modrinth&label=modrinth&color=00af5c"></a>
   <a href="https://github.com/grepsedawk/JSMacros/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/grepsedawk/JSMacros?color=6fa4f2"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/grepsedawk/JSMacros"></a>
 </p>
 
 <p align="center">
-  <a href="https://grepsedawk.github.io/JSMacros/start/install/"><b>Install</b></a> ·
-  <a href="https://grepsedawk.github.io/JSMacros/start/first-script/"><b>First script</b></a> ·
-  <a href="https://grepsedawk.github.io/JSMacros/guides/examples/"><b>Examples</b></a> ·
-  <a href="https://grepsedawk.github.io/JSMacros/api/"><b>API reference</b></a>
+  <a href="https://jsmacros.com/start/install/"><b>Install</b></a> ·
+  <a href="https://jsmacros.com/start/first-script/"><b>First script</b></a> ·
+  <a href="https://jsmacros.com/guides/examples/"><b>Examples</b></a> ·
+  <a href="https://jsmacros.com/api/"><b>API reference</b></a>
 </p>
 
 ---
 
-JsMacros is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
+JsMacros 26+ is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
 
 ## Getting started
 
@@ -49,9 +49,9 @@ while (GlobalVars.getBoolean(name)) {
 }
 ```
 
-`GlobalVars` keeps the flag between runs, so pressing the key again stops the loop. The [docs](https://grepsedawk.github.io/JSMacros/) walk through events, threads, services, rendering, and the full API from there.
+`GlobalVars` keeps the flag between runs, so pressing the key again stops the loop. The [docs](https://jsmacros.com/) walk through events, threads, services, rendering, and the full API from there.
 
-See [Minecraft version differences](https://grepsedawk.github.io/JSMacros/start/install/#minecraft-version-differences) for 26.3+ brewing and furnace API limits, and [surfaces](https://grepsedawk.github.io/JSMacros/guides/rendering/#surfaces) for depth-tested layering.
+See [Minecraft version differences](https://jsmacros.com/start/install/#minecraft-version-differences) for 26.3+ brewing and furnace API limits, and [surfaces](https://jsmacros.com/guides/rendering/#surfaces) for depth-tested layering.
 
 ## Languages
 
@@ -64,11 +64,11 @@ As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Exten
 
 ## Editor autocomplete
 
-[Editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
+[Editor setup](https://jsmacros.com/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
 
-For JsMacros 2.5.0, run `npm install --save-dev --save-exact jsmacros-types@2.5.0`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://grepsedawk.github.io/JSMacros/languages/editor-setup/#install-from-npm).
+For JsMacros 2.5.0, run `npm install --save-dev --save-exact jsmacros-types@2.5.0`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://jsmacros.com/languages/editor-setup/#install-from-npm).
 
-You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) page also has development header downloads and Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)).
+You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://jsmacros.com/languages/editor-setup/) page also has development header downloads and Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)).
 
 ## Development
 
@@ -124,7 +124,7 @@ The docs site lives in [`website/`](website) (Astro Starlight). The API referenc
 cd website && npm install && npm run dev
 ```
 
-Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the zip and `.tgz` of TypeScript headers for each profile. The release workflow combines those headers into [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) and publishes it to npm at the mod version. See [building from source](https://grepsedawk.github.io/JSMacros/project/building/) for details.
+Releases are cut by tagging `vX.Y.Z` (or the older `vX.Y.Z+<mc version>` form) and publishing a GitHub release. CI builds every target from that tag, merges them into the single `jsmacros-<version>-fabric.jar`, and validates it before uploading the same jar to GitHub and Modrinth. GitHub also gets the zip and `.tgz` of TypeScript headers for each profile. The release workflow combines those headers into [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) and publishes it to npm at the mod version. See [building from source](https://jsmacros.com/project/building/) for details.
 
 The Modrinth project listing syncs from this README (title, tagline, and the player section between `---` and `## Development`), `src/fabric/resources/fabric.mod.json` (`name` and `contact` URLs), `src/main/resources/assets/jsmacros/icon.png`, and the latest stable GitHub release notes. It updates when those files or `scripts/modrinth-description.mjs` change on `main`, after a successful stable release, or when the description workflow is run manually. Keep those delimiters and use absolute links in the player section so they work on Modrinth too.
 

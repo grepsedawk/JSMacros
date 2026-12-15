@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 
-# JsMacros TypeScript declarations
+# JsMacros 26+ TypeScript declarations
 
 Autocomplete and type checking for JavaScript and TypeScript scripts in [JsMacros 26+](https://github.com/grepsedawk/JSMacros). The mod supplies globals like `Chat` and `Player` at runtime. Don't import this package in your scripts.
 
@@ -97,7 +97,7 @@ The main API is generated from the selected profile's Java source. GraalJS inter
 
 Use `skipLibCheck: true` for the Java compatibility declarations. It skips checking declaration internals, while TypeScript still checks your script against their signatures. The release checks exercise typed API calls and expected errors separately.
 
-[Editor setup](https://grepsedawk.github.io/JSMacros/languages/editor-setup/) covers VS Code, JetBrains editors and Neovim, along with event callbacks and troubleshooting. The [API reference](https://grepsedawk.github.io/JSMacros/api/) describes the methods themselves.
+[Editor setup](https://jsmacros.com/languages/editor-setup/) covers VS Code, JetBrains editors and Neovim, along with event callbacks and troubleshooting. The [API reference](https://jsmacros.com/api/) describes the methods themselves.
 
 ## License
 

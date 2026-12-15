@@ -7,7 +7,7 @@ Open the repo in IntelliJ IDEA and let Gradle import it. Launching Gradle needs 
 ./gradlew fabricRunClient  # launch a dev client with the mod loaded
 ```
 
-The [building from source](https://grepsedawk.github.io/JSMacros/project/building/) page has the rest, including how to run the docs site in `website/`.
+The [building from source](https://jsmacros.com/project/building/) page has the rest, including how to run the docs site in `website/`.
 
 ## PR guidelines
 

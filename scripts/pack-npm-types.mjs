@@ -43,7 +43,7 @@ try {
         types: `./${defaultProfile}/index.d.ts`,
         license: '(MPL-2.0 AND MIT)',
         repository: { type: 'git', url: 'git+https://github.com/grepsedawk/JSMacros.git' },
-        homepage: 'https://grepsedawk.github.io/JSMacros/languages/editor-setup/',
+        homepage: 'https://jsmacros.com/languages/editor-setup/',
         jsmacros: { defaultProfile, profiles: minecraftVersions }
     };
     writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');

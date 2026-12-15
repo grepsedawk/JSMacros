@@ -26,7 +26,7 @@ test('projectPatch builds full Modrinth metadata from README and fabric.mod.json
     assert.ok(patch.description.length >= 3 && patch.description.length <= 256);
     assert.equal(patch.source_url, 'https://github.com/grepsedawk/JSMacros');
     assert.equal(patch.issues_url, 'https://github.com/grepsedawk/JSMacros/issues');
-    assert.equal(patch.wiki_url, 'https://grepsedawk.github.io/JSMacros/');
+    assert.equal(patch.wiki_url, 'https://jsmacros.com/');
     assert.match(patch.body, /## Getting started/);
 
     assert.throws(() => projectPatch(readme.replace(/<h1 align="center">[^<]+<\/h1>/, ''), release, modMeta), /title/);
