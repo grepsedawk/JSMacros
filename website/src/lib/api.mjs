@@ -109,10 +109,31 @@ export function loadApi() {
 	return cache;
 }
 
+function apiSummary(entry, main) {
+	const description = text(main.querySelector(':scope > p.description'));
+	if (description) {
+		if (description.length <= 200) return description;
+		return description.slice(0, 200).replace(/\s+\S*$/, '') + '…';
+	}
+
+	const intro = {
+		library: `Use the ${entry.title} global in your JsMacros scripts.`,
+		event: `Listen for the ${entry.title} event with JsMacros.on("${entry.title}", ...).`,
+		class: `JsMacros API reference for ${entry.title}.`,
+	}[entry.kind];
+	const members = new Set();
+	for (const title of main.querySelectorAll('.field .classItemTitle, .methodTitle')) {
+		const name = text(title).replace(/^\./, '').split(/[<(]/, 1)[0].trim();
+		if (name && name !== 'toString') members.add(name);
+		if (members.size === 4) break;
+	}
+	return members.size ? `${intro} Members: ${[...members].join(', ')}.` : intro;
+}
+
 export function renderClass(entry, base) {
 	const api = loadApi();
 	const main = parseMain(entry);
-	const summary = text(main.querySelector(':scope > p.description')).slice(0, 200);
+	const summary = apiSummary(entry, main);
 
 	main.querySelector('.shortFieldMethods')?.remove();
 	main.querySelector('h2.classTitle')?.remove();
@@ -134,22 +155,25 @@ export function renderClass(entry, base) {
 		a.setAttribute('href', `${base}api/${resolved}/${hash ? `#${hash}` : ''}`);
 	}
 
-	for (const empty of main.querySelectorAll('#subClasses, .flags, .since, p.description')) {
+	for (const empty of main.querySelectorAll('#subClasses, .flags, .since, .classExtends, p.description')) {
 		if (!text(empty) && !empty.querySelector('img')) empty.remove();
 	}
 
+	for (const inheritance of main.querySelectorAll('h4.classExtends')) inheritance.tagName = 'div';
 	const headings = [];
-	for (const h3 of main.querySelectorAll('h3')) {
-		const label = text(h3);
-		const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-		h3.setAttribute('id', id);
-		headings.push({ depth: 2, slug: id, text: label });
-		const list = h3.nextElementSibling;
-		if (!list) continue;
-		for (const item of list.querySelectorAll('.classItem[id]')) {
-			const title = item.querySelector('.classItemTitle');
-			if (!title) continue;
-			headings.push({ depth: 3, slug: item.getAttribute('id'), text: text(title).replace(/^\./, '') });
+	for (const heading of main.querySelectorAll('h3, h4.classItemTitle, h5.classItemTypeTitle')) {
+		if (heading.rawTagName === 'h3') {
+			heading.tagName = 'h2';
+			const label = text(heading);
+			const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+			heading.setAttribute('id', id);
+			headings.push({ depth: 2, slug: id, text: label });
+		} else if (heading.rawTagName === 'h4') {
+			heading.tagName = 'h3';
+			const slug = heading.parentNode.getAttribute('id');
+			if (slug) headings.push({ depth: 3, slug, text: text(heading).replace(/^\./, '') });
+		} else {
+			heading.tagName = 'h4';
 		}
 	}
 

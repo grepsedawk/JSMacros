@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Functions for getting and using raw java classes, methods and functions.
+ * Send HTTP requests or open a WebSocket from a script.
  * <p>
  * An instance of this class is passed to scripts as the {@code Request} variable.
  *

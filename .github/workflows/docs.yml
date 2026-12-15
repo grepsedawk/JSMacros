@@ -78,11 +78,12 @@ jobs:
             cp "website/public/downloads/jsmacros-typescript-$default_profile.$extension" "website/public/downloads/jsmacros-typescript.$extension"
           done
 
-      - name: Build site
+      - name: Build and check site
         working-directory: website
         run: |
           npm ci
           npm run build
+          npm test
 
       - uses: actions/upload-pages-artifact@v5
         with:

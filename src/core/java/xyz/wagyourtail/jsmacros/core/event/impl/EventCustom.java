@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Custom Events
+ * Give a custom event a name and attach data for other scripts to read when you trigger it.
  *
  * @author Wagyourtail
  * @since 1.2.8

@@ -70,7 +70,7 @@
 	color: var(--jsm-blue);
 }
 
-.api-doc h3 {
+.api-doc h2 {
 	margin-top: 2.5rem;
 	padding-bottom: 0.35rem;
 	border-bottom: 1px solid var(--sl-color-hairline);
@@ -170,6 +170,13 @@
 .api-event-list span {
 	color: var(--sl-color-gray-3);
 	font-size: var(--sl-text-sm);
+}
+
+@media (max-width: 40rem) {
+	.api-event-list li {
+		flex-direction: column;
+		gap: 0;
+	}
 }
 
 .api-package {

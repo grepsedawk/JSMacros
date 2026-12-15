@@ -25,7 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * {@link Draw2D} is cool
+ * Draw boxes and lines at world coordinates. Use {@link Draw2D} for the HUD instead.
  *
  * @author Wagyourtail
  * @since 1.0.6
