@@ -32,23 +32,23 @@ Download it from [GitHub Releases](https://github.com/grepsedawk/JSMacros/releas
 
 Mod Menu has no Minecraft 26.4 build yet. Its config button will be available once a compatible build is released; use `K` to open the hub in the meantime.
 
-The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `config/jsMacros/Macros/`, and the [hub](/JSMacros/start/hub/) has an Open Folder button in its file picker that takes you there.
+The first launch creates `.minecraft/config/jsMacros/`. Your scripts go in `config/jsMacros/Macros/`, and the [hub](/start/hub/) has an Open Folder button in its file picker that takes you there.
 
 ## Languages
 
 JavaScript comes with the mod. Ruby, Python, and Rust are companion Fabric mods that go in `mods/` next to it:
 
-- **Ruby**: [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) on Modrinth or [GitHub Releases](https://github.com/grepsedawk/jsmacros-ruby/releases), which needs [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin). See [Ruby](/JSMacros/languages/ruby/).
-- **Python**: [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) `1.0.0` (mod code is MIT, bundled GraalPy components carry UPL and GPLv2+CE; Modrinth listing submitted, awaiting review), with dev builds on [GitHub Actions](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml). It requires JsMacros `2.5.x`, Java `25`, and Fabric Loader `0.19.3+`, and does not need Fabric Language Kotlin. See [Python](/JSMacros/languages/python/).
-- **Rust**: [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.1.0`, MIT, early stage; Modrinth listing submitted, awaiting review), downloaded as the `jsmacros-rust` artifact from its [GitHub Actions workflow](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml). It requires JsMacros `2.4+` and `rustc` `1.80+` on the Minecraft launcher's `PATH`. See [Rust](/JSMacros/languages/rust/).
+- **Ruby**: [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) on Modrinth or [GitHub Releases](https://github.com/grepsedawk/jsmacros-ruby/releases), which needs [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin). See [Ruby](/languages/ruby/).
+- **Python**: [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) `1.0.0` (mod code is MIT, bundled GraalPy components carry UPL and GPLv2+CE; Modrinth listing submitted, awaiting review), with dev builds on [GitHub Actions](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml). It requires JsMacros `2.5.x`, Java `25`, and Fabric Loader `0.19.3+`, and does not need Fabric Language Kotlin. See [Python](/languages/python/).
+- **Rust**: [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.1.0`, MIT, early stage; Modrinth listing submitted, awaiting review), downloaded as the `jsmacros-rust` artifact from its [GitHub Actions workflow](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml). It requires JsMacros `2.4+` and `rustc` `1.80+` on the Minecraft launcher's `PATH`. See [Rust](/languages/rust/).
 
-Starting with 2.5.0, extensions are only loaded from Fabric mods. Jars in `config/jsMacros/Extensions/` are ignored, so delete the old `jsmacros-python-extension.jar` if you have it. The [extensions reference](/JSMacros/reference/extensions/) has the details.
+Starting with 2.5.0, extensions are only loaded from Fabric mods. Jars in `config/jsMacros/Extensions/` are ignored, so delete the old `jsmacros-python-extension.jar` if you have it. The [extensions reference](/reference/extensions/) has the details.
 
 ## Editor autocomplete
 
-For JavaScript autocomplete and TypeScript scripts, install [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) in your scripts project. Match the package version to your JsMacros version, then [pick your Minecraft profile](/JSMacros/languages/editor-setup/#install-from-npm) in `jsconfig.json` or `tsconfig.json`.
+For JavaScript autocomplete and TypeScript scripts, install [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) in your scripts project. Match the package version to your JsMacros version, then [pick your Minecraft profile](/languages/editor-setup/#install-from-npm) in `jsconfig.json` or `tsconfig.json`.
 
-Starting with 2.5.0, GitHub releases also include a zip and `.tgz` for each Minecraft profile. Keep these files out of `mods/`. [Editor setup](/JSMacros/languages/editor-setup/) covers both installation methods and Python IDE stubs.
+Starting with 2.5.0, GitHub releases also include a zip and `.tgz` for each Minecraft profile. Keep these files out of `mods/`. [Editor setup](/languages/editor-setup/) covers both installation methods and Python IDE stubs.
 
 ## Updating
 
@@ -64,4 +64,4 @@ Minecraft 26.3 and later no longer send full brewing recipes to multiplayer clie
 `FurnaceInventory.getFuelValues()` also throws `UnsupportedOperationException` on 26.3 and later because fuel durations depend on server-context item components. Fuel eligibility checks and the open furnace's synced timing methods still work.
 </Aside>
 
-To compile a specific release yourself, check out its tag. See [building from source](/JSMacros/project/building/).
+To compile a specific release yourself, check out its tag. See [building from source](/project/building/).

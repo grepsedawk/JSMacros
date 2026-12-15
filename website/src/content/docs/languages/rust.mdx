@@ -9,7 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
 JsMacros Rust is `0.1.0` and compiles each trigger on demand with your local `rustc`. There is no published GitHub Release yet (a `0.1.0` Modrinth listing is submitted and pending review), so expect rough edges.
 </Aside>
 
-Rust support comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust), an MIT-licensed Fabric companion mod that registers `.rs` files through the `jsmacros` entrypoint (see [extensions](/JSMacros/reference/extensions/)). Instead of embedding an interpreter in the JVM, it compiles the bundled `jsmacros` crate plus your script using `rustc` and runs the binary as a child process over stdio RPC.
+Rust support comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust), an MIT-licensed Fabric companion mod that registers `.rs` files through the `jsmacros` entrypoint (see [extensions](/reference/extensions/)). Instead of embedding an interpreter in the JVM, it compiles the bundled `jsmacros` crate plus your script using `rustc` and runs the binary as a child process over stdio RPC.
 
 <Aside type="caution" title="Only run scripts you trust">
 Every `.rs` trigger compiles and executes a native binary with your OS account's full permissions, outside the JVM.
@@ -30,7 +30,7 @@ It does not require Fabric Language Kotlin.
 
 ## Scripts
 
-Put `.rs` files in `config/jsMacros/Macros/` and bind them in the [macro hub](/JSMacros/start/hub/) like any other script. Standard output lines printed with `println!` are forwarded straight to local chat alongside `Chat::log`.
+Put `.rs` files in `config/jsMacros/Macros/` and bind them in the [macro hub](/start/hub/) like any other script. Standard output lines printed with `println!` are forwarded straight to local chat alongside `Chat::log`.
 
 ```rust
 use jsmacros::prelude::*;
@@ -55,7 +55,7 @@ File scripts run with the `.rs` file's parent folder as their working directory,
 
 ## Listeners and callbacks
 
-Do not bind a `.rs` file directly to high-frequency events like `Tick`, or to **joined** events (where the 500 ms joined-lock watchdog will interrupt compilation before `rustc` finishes). Each direct trigger compiles the script from scratch before running it. Register listeners inside one script or [service](/JSMacros/guides/services/) instead, and call `JsMacros::run()` at the end of `main` to keep the process alive while handlers are active:
+Do not bind a `.rs` file directly to high-frequency events like `Tick`, or to **joined** events (where the 500 ms joined-lock watchdog will interrupt compilation before `rustc` finishes). Each direct trigger compiles the script from scratch before running it. Register listeners inside one script or [service](/guides/services/) instead, and call `JsMacros::run()` at the end of `main` to keep the process alive while handlers are active:
 
 ```rust
 use jsmacros::prelude::*;

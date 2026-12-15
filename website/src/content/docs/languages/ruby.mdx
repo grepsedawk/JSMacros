@@ -5,7 +5,7 @@ description: Install the JsMacros Ruby companion mod and write macros as .rb fil
 
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 
-Ruby support is a separate Fabric mod, [JsMacros Ruby](https://github.com/grepsedawk/jsmacros-ruby). It embeds JRuby and registers itself with JsMacros 26+ through the `jsmacros` Fabric entrypoint (see [extensions](/JSMacros/reference/extensions/)), so nothing goes in `config/jsMacros/Extensions/`.
+Ruby support is a separate Fabric mod, [JsMacros Ruby](https://github.com/grepsedawk/jsmacros-ruby). It embeds JRuby and registers itself with JsMacros 26+ through the `jsmacros` Fabric entrypoint (see [extensions](/reference/extensions/)), so nothing goes in `config/jsMacros/Extensions/`.
 
 ## Install
 
@@ -17,17 +17,17 @@ Put these three jars in `mods/`:
 2. `jsmacros-ruby-1.2.0.jar`.
 3. [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin), which the Ruby mod is written against.
 
-You also need Fabric Loader 0.19.0 or newer, which is the minimum the Ruby mod declares. The JsMacros jar may require a newer loader; use the [minimum for your Minecraft version](/JSMacros/start/install/#get-the-jar). JRuby ships inside the jar. The mod is client-only.
+You also need Fabric Loader 0.19.0 or newer, which is the minimum the Ruby mod declares. The JsMacros jar may require a newer loader; use the [minimum for your Minecraft version](/start/install/#get-the-jar). JRuby ships inside the jar. The mod is client-only.
 
 ## Where scripts go
 
-Same place as every other language: `config/jsMacros/Macros/`. Any file ending in `.rb` is handed to Ruby. Add it in the [macro hub](/JSMacros/start/hub/) and attach a trigger like you would a `.js` file.
+Same place as every other language: `config/jsMacros/Macros/`. Any file ending in `.rb` is handed to Ruby. Add it in the [macro hub](/start/hub/) and attach a trigger like you would a `.js` file.
 
 ## The API in Ruby
 
 The API is the same Java API. JRuby lets you call every Java method by its snake_case name, so `Player.getPlayer()` is `Player.get_player`, `Chat.log` stays `Chat.log`, and `Client.waitTick` is `Client.wait_tick`. The libraries are globals, along with `event`, `file` and `context`, same as in JavaScript.
 
-One exception: Ruby already has a `Time` class, so the [`Time` library](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FTime/) is exposed as `FTime`.
+One exception: Ruby already has a `Time` class, so the [`Time` library](/api/xyz/wagyourtail/jsmacros/core/library/impl/FTime/) is exposed as `FTime`.
 
 Callbacks are Ruby `Method` objects, not blocks. Define a method, grab it with `method(:name)`, and wrap it with `JavaWrapper.method_to_java`:
 
@@ -76,11 +76,11 @@ JsMacros hands every callback its full set of arguments (event and context for e
 
 A few details from the mod's source:
 
-- Every run gets a fresh JRuby runtime. Startup costs roughly 180 ms per script run (according to a note in the mod's source), so a long-running [service](/JSMacros/guides/services/) pays it once.
+- Every run gets a fresh JRuby runtime. Startup costs roughly 180 ms per script run (according to a note in the mod's source), so a long-running [service](/guides/services/) pays it once.
 - Ruby `Thread.new` threads are interrupted when the script is stopped.
 - Errors report the Ruby file and line number.
 - A predicate callback (for example a filter for `JsMacros.wait_for_event`) is true for anything except `nil` and `false`, which is Ruby's own rule.
 
 <Aside type="note">
-The Ruby mod does not ship its own typings beyond its README. Because JRuby exposes the same Java API in snake_case, method names in the [API reference](/JSMacros/api/) appear as camelCase (with digit boundaries split, like `createDraw2D` becoming `create_draw2_d`). Report Ruby-specific behavior differences on [jsmacros-ruby](https://github.com/grepsedawk/jsmacros-ruby/issues).
+The Ruby mod does not ship its own typings beyond its README. Because JRuby exposes the same Java API in snake_case, method names in the [API reference](/api/) appear as camelCase (with digit boundaries split, like `createDraw2D` becoming `create_draw2_d`). Report Ruby-specific behavior differences on [jsmacros-ruby](https://github.com/grepsedawk/jsmacros-ruby/issues).
 </Aside>

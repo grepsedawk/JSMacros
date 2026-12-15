@@ -5,7 +5,7 @@ description: Short, practical scripts you can copy, each with the one thing you 
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Seven small recipes, each in JavaScript, Ruby, Python, and Rust. Save a file in `config/jsMacros/Macros/` and bind it in the [hub](/JSMacros/start/hub/). If you haven't written a script yet, start with [your first script](/JSMacros/start/first-script/).
+Seven small recipes, each in JavaScript, Ruby, Python, and Rust. Save a file in `config/jsMacros/Macros/` and bind it in the [hub](/start/hub/). If you haven't written a script yet, start with [your first script](/start/first-script/).
 
 ## Reply to chat
 
@@ -53,7 +53,7 @@ fn main() {
 
 ## Coordinates overlay
 
-Register as a service (see [services](/JSMacros/guides/services/)). It draws your block position in the top left corner.
+Register as a service (see [services](/guides/services/)). It draws your block position in the top left corner.
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -245,7 +245,7 @@ fn main() {
   </TabItem>
 </Tabs>
 
-Each key press starts a new run of the script. The new run flips the shared flag in [`GlobalVars`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/). If it turned the flag on, it holds the key and waits tick by tick. If it turned it off, it skips the block and ends, and the first run notices the flag change, releases the key, and ends too. Swap the body of the loop for whatever you want repeated, and use `Client.waitTick(20)` for once a second. If you stop the script from the hub while the key is held, release the key yourself.
+Each key press starts a new run of the script. The new run flips the shared flag in [`GlobalVars`](/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/). If it turned the flag on, it holds the key and waits tick by tick. If it turned it off, it skips the block and ends, and the first run notices the flag change, releases the key, and ends too. Swap the body of the loop for whatever you want repeated, and use `Client.waitTick(20)` for once a second. If you stop the script from the hub while the key is held, release the key yourself.
 
 ## Warn on low health
 
@@ -355,7 +355,7 @@ fn main() {
   </TabItem>
 </Tabs>
 
-`getItems("container")` only returns the chest-side slots, so your own inventory isn't listed, and it comes back empty for the plain inventory screen. [`OpenContainer`](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventOpenContainer/) carries the same `inventory` field if you only need to know that a container opened.
+`getItems("container")` only returns the chest-side slots, so your own inventory isn't listed, and it comes back empty for the plain inventory screen. [`OpenContainer`](/api/xyz/wagyourtail/jsmacros/client/api/event/impl/inventory/EventOpenContainer/) carries the same `inventory` field if you only need to know that a container opened.
 
 ## Expand a shortcut in your chat
 
@@ -400,7 +400,7 @@ fn main() {
   </TabItem>
 </Tabs>
 
-The game reads `event.message` right after firing the event, so a script that isn't joined changes it too late. Call `event.cancel()` instead of editing to stop a message from being sent. For Rust, run the listener in a [service](/JSMacros/guides/services/) instead of binding a `.rs` file directly to a joined event, so `rustc` compilation doesn't hit the 500 ms joined-lock watchdog.
+The game reads `event.message` right after firing the event, so a script that isn't joined changes it too late. Call `event.cancel()` instead of editing to stop a message from being sent. For Rust, run the listener in a [service](/guides/services/) instead of binding a `.rs` file directly to a joined event, so `rustc` compilation doesn't hit the 500 ms joined-lock watchdog.
 
 ## Count pickups
 

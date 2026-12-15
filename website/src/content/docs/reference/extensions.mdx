@@ -3,11 +3,11 @@ title: Extensions
 description: How JsMacros finds language and library extensions, and what an extension has to provide.
 ---
 
-Every scripting language in JsMacros is an extension, including the built-in JavaScript. An extension can add a language, add libraries (new globals such as `Chat`), or both. This page covers discovery and the interfaces, for people writing one or trying to work out why theirs isn't loading. If you only want to use a companion language, see [Ruby](/JSMacros/languages/ruby/), [Python](/JSMacros/languages/python/), and [Rust](/JSMacros/languages/rust/).
+Every scripting language in JsMacros is an extension, including the built-in JavaScript. An extension can add a language, add libraries (new globals such as `Chat`), or both. This page covers discovery and the interfaces, for people writing one or trying to work out why theirs isn't loading. If you only want to use a companion language, see [Ruby](/languages/ruby/), [Python](/languages/python/), and [Rust](/languages/rust/).
 
 ## How extensions are found
 
-[`ExtensionLoader`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/ExtensionLoader/) runs once, the first time anything asks for an extension. Since 2.5.0 it finds them in one place: any mod in `mods/` that declares a `jsmacros` entrypoint in its `fabric.mod.json` whose class implements `Extension`. The [Ruby](/JSMacros/languages/ruby/) and [Rust](/JSMacros/languages/rust/) mods work this way (`RubyExtension` and `RustExtension`). [Python](/JSMacros/languages/python/) is a metadata-only mod that packages GraalPy, and the Graal extension discovers it automatically.
+[`ExtensionLoader`](/api/xyz/wagyourtail/jsmacros/core/extensions/ExtensionLoader/) runs once, the first time anything asks for an extension. Since 2.5.0 it finds them in one place: any mod in `mods/` that declares a `jsmacros` entrypoint in its `fabric.mod.json` whose class implements `Extension`. The [Ruby](/languages/ruby/) and [Rust](/languages/rust/) mods work this way (`RubyExtension` and `RustExtension`). [Python](/languages/python/) is a metadata-only mod that packages GraalPy, and the Graal extension discovers it automatically.
 
 Older versions also scanned `config/jsMacros/Extensions/` for plain jars. That's gone, so a jar left in that folder does nothing. Move the extension into a Fabric mod (see below).
 
@@ -15,30 +15,30 @@ If two extensions have the same name (`getExtensionName()`), the first one wins 
 
 ## The interfaces
 
-[`Extension`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/Extension/) is the base:
+[`Extension`](/api/xyz/wagyourtail/jsmacros/core/extensions/Extension/) is the base:
 
 - `getExtensionName()`: a unique name, used for duplicate checks.
 - `init(Core)`: called once after loading. Register config options here (the Graal extension adds its options with `runner.config.addOptions(...)`).
 - `getTranslations(lang)`: optional, reads `assets/jsmacros/<name>/lang/<lang>.json`.
 - `minCoreVersion()` and `maxCoreVersion()`: declared, but nothing in the loader checks them. The real compatibility gate for a Fabric-mod extension is its own `depends` block.
 
-[`LibraryExtension`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/LibraryExtension/) adds `getLibraries()`, a set of classes extending [`BaseLibrary`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/BaseLibrary/). The loader registers each with the library registry. A library class needs the [`@Library`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/Library/) annotation with the global name scripts will use, and a constructor the registry can call:
+[`LibraryExtension`](/api/xyz/wagyourtail/jsmacros/core/extensions/LibraryExtension/) adds `getLibraries()`, a set of classes extending [`BaseLibrary`](/api/xyz/wagyourtail/jsmacros/core/library/BaseLibrary/). The loader registers each with the library registry. A library class needs the [`@Library`](/api/xyz/wagyourtail/jsmacros/core/library/Library/) annotation with the global name scripts will use, and a constructor the registry can call:
 
 | Base class | Constructor | Instance |
 |---|---|---|
 | `BaseLibrary` | `(Core)` | one shared |
-| [`PerExecLibrary`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/PerExecLibrary/) | `(BaseScriptContext)` | one per script run |
-| [`PerLanguageLibrary`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/PerLanguageLibrary/) | `(Core, Class)` | one per language listed in `@Library(languages = ...)` |
-| [`PerExecLanguageLibrary`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/PerExecLanguageLibrary/) | `(<your context class>, Class)` | one per run, for the listed languages |
+| [`PerExecLibrary`](/api/xyz/wagyourtail/jsmacros/core/library/PerExecLibrary/) | `(BaseScriptContext)` | one per script run |
+| [`PerLanguageLibrary`](/api/xyz/wagyourtail/jsmacros/core/library/PerLanguageLibrary/) | `(Core, Class)` | one per language listed in `@Library(languages = ...)` |
+| [`PerExecLanguageLibrary`](/api/xyz/wagyourtail/jsmacros/core/library/PerExecLanguageLibrary/) | `(<your context class>, Class)` | one per run, for the listed languages |
 
 A library with no `languages` set is given to every language.
 
-[`LanguageExtension`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/extensions/LanguageExtension/) adds the language itself:
+[`LanguageExtension`](/api/xyz/wagyourtail/jsmacros/core/extensions/LanguageExtension/) adds the language itself:
 
 - `defaultFileExtension()`: for example `js`, `rb`, or `rs`.
 - `extensionMatch(File)`: return `NOT_MATCH`, `MATCH`, or `MATCH_WITH_NAME` for a script file (usually from its file extension). When several extensions match one file, a `MATCH_WITH_NAME` wins, and ties go to the higher `getPriority()`.
 - `getPriority()`: the Graal extension returns 1000, while the Ruby and Rust extensions return 0. The highest-priority language supplies the default file extension for new files in the file chooser.
-- `getLanguage(Core)`: return one shared [`BaseLanguage`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/language/BaseLanguage/), which implements the `exec` methods that run a script file or a string, and creates a context per run.
+- `getLanguage(Core)`: return one shared [`BaseLanguage`](/api/xyz/wagyourtail/jsmacros/core/language/BaseLanguage/), which implements the `exec` methods that run a script file or a string, and creates a context per run.
 - `wrapException(Throwable)`: turn your engine's exception into a `BaseWrappedException` so the log shows the script's file and line, or return `null` for exceptions that aren't yours.
 - `isGuestObject(Object)`: whether a value belongs to your engine, so the mod can tell it apart from plain Java objects.
 

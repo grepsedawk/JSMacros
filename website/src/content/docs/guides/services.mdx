@@ -9,7 +9,7 @@ A service is a script that is meant to keep running, such as an overlay or a bac
 
 ## Registering one
 
-1. Open the hub and go to the Services tab. See the [hub page](/JSMacros/start/hub/) for the layout.
+1. Open the hub and go to the Services tab. See the [hub page](/start/hub/) for the layout.
 2. Press `+`, type a name and confirm.
 3. Click the file button on the new row and pick your script. Services are added disabled.
 4. Press the Enabled button to turn on starting at launch, and the Running button to start it now.
@@ -18,7 +18,7 @@ Enabled means the service starts when JsMacros loads, which is when the game sta
 
 ## The Service event
 
-A service script gets a [`Service` event](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/) as its `event` global. It has the service's `serviceName` and three things for cleanup:
+A service script gets a [`Service` event](/api/xyz/wagyourtail/jsmacros/core/service/EventService/) as its `event` global. It has the service's `serviceName` and three things for cleanup:
 
 - `event.stopListener`: a wrapped function that runs when the service is stopped.
 - `event.postStopListener`: the same, but runs last.
@@ -148,7 +148,7 @@ A hand-written `event.stopListener = JavaWrapper.methodToJava(() => { overlay.un
 
 ## Managing services from a script
 
-[`JsMacros.getServiceManager()`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) returns the [`ServiceManager`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/ServiceManager/). The main calls:
+[`JsMacros.getServiceManager()`](/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) returns the [`ServiceManager`](/api/xyz/wagyourtail/jsmacros/core/service/ServiceManager/). The main calls:
 
 | Call | Does |
 | --- | --- |
@@ -156,7 +156,7 @@ A hand-written `event.stopListener = JavaWrapper.methodToJava(() => { overlay.un
 | `unregisterService(name)` | Stops and removes it. |
 | `startService(name)`, `stopService(name)`, `restartService(name)` | Run lifecycle changes. Each returns the previous state. |
 | `enableService(name)`, `disableService(name)` | Change the start-at-launch flag. |
-| `status(name)` | Returns a [`ServiceStatus`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/ServiceManager.ServiceStatus/). |
+| `status(name)` | Returns a [`ServiceStatus`](/api/xyz/wagyourtail/jsmacros/core/service/ServiceManager.ServiceStatus/). |
 | `isRunning(name)`, `isEnabled(name)` | Booleans. |
 | `getServices()` | The registered names. |
 | `getServiceData(name)` | The running service's `Service` event. Throws if it isn't running. |

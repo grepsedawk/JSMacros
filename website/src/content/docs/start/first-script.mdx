@@ -5,11 +5,11 @@ description: Write a script, bind it to a key in the hub, and run it.
 
 import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-A script is a file in `config/jsMacros/Macros/`. The mod does nothing with it until you bind it to a trigger in the [hub](/JSMacros/start/hub/): a key, or an event.
+A script is a file in `config/jsMacros/Macros/`. The mod does nothing with it until you bind it to a trigger in the [hub](/start/hub/): a key, or an event.
 
 ## Write it
 
-Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` for JavaScript, `toggle.rb` for [Ruby](/JSMacros/languages/ruby/), `toggle.py` for [Python](/JSMacros/languages/python/), or `toggle.rs` for [Rust](/JSMacros/languages/rust/) (if you leave off the extension, the mod adds the default one for your highest-priority language). Then press Edit to open the built-in editor and paste this in:
+Open the hub with `K`, make sure the Keys tab is selected, and press `+` at the top right of the list to add a row. Click the file button on that row, press New, and type `toggle.js` for JavaScript, `toggle.rb` for [Ruby](/languages/ruby/), `toggle.py` for [Python](/languages/python/), or `toggle.rs` for [Rust](/languages/rust/) (if you leave off the extension, the mod adds the default one for your highest-priority language). Then press Edit to open the built-in editor and paste this in:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -70,7 +70,7 @@ fn main() {
 
 Save with the Save button or `Ctrl+S`.
 
-The first call flips a named boolean in [GlobalVars](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) and returns the new value. If it is now on, the loop runs, logging to chat once per second (`Client.waitTick(20)` waits 20 client ticks). Press the key again and a second copy of the script flips the flag off, so the first copy's loop ends.
+The first call flips a named boolean in [GlobalVars](/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) and returns the new value. If it is now on, the loop runs, logging to chat once per second (`Client.waitTick(20)` waits 20 client ticks). Press the key again and a second copy of the script flips the flag off, so the first copy's loop ends.
 
 ## Bind it
 
@@ -85,7 +85,7 @@ The first call flips a named boolean in [GlobalVars](/JSMacros/api/xyz/wagyourta
 The small square buttons next to the key choose when it fires (rising, falling, or both, matching the `KEY_RISING`, `KEY_FALLING`, and `KEY_BOTH` trigger types) and whether the script is joined. Leave both alone for now.
 
 <Aside type="caution">
-By default, Key events are not delivered while any screen is open, including the inventory and the hub itself. That is the `disableKeyWhenScreenOpen` setting (Settings, General), which defaults to on. Close the hub before testing the key. Scripts that press keys with the [KeyBind](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FKeyBind/) library still work with a screen open.
+By default, Key events are not delivered while any screen is open, including the inventory and the hub itself. That is the `disableKeyWhenScreenOpen` setting (Settings, General), which defaults to on. Close the hub before testing the key. Scripts that press keys with the [KeyBind](/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FKeyBind/) library still work with a screen open.
 </Aside>
 
 ## Trying a script without binding it
@@ -94,4 +94,4 @@ The Run button at the top right of the list opens the file picker and runs the f
 
 ## Binding to an event instead
 
-Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick`, and so on). The event data is available inside the script as `event` (`Java::root("event")` in Rust). [Events and triggers](/JSMacros/guides/events/) covers which fields each one has. For Rust `.rs` scripts, avoid binding directly to high-frequency events like `Tick`; register a listener in code instead.
+Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick`, and so on). The event data is available inside the script as `event` (`Java::root("event")` in Rust). [Events and triggers](/guides/events/) covers which fields each one has. For Rust `.rs` scripts, avoid binding directly to high-frequency events like `Tick`; register a listener in code instead.

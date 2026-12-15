@@ -15,9 +15,9 @@ It is JavaScript embedded in a Java program, not Node. There is no `fs`, `path`,
 
 - `console.log` and `print` exist. They write to the game's log output, not to chat, so use `Chat.log` for anything you want to see in game.
 - CommonJS `require("./helper.js")` is switched on and resolves relative to the folder the script lives in. It loads plain JS files you wrote or copied in, not Node's built-in modules.
-- Java classes are reachable directly (next section), so file access goes through [`FS`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) or `java.nio`, HTTP through `Request`, and so on.
+- Java classes are reachable directly (next section), so file access goes through [`FS`](/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) or `java.nio`, HTTP through `Request`, and so on.
 
-Every script gets the libraries as globals (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on) plus three variables: `event` (the event that triggered the script), `file` (the script's own `java.io.File`), and `context` (the running script's event container). The [first script](/JSMacros/start/first-script/) page walks through a complete example.
+Every script gets the libraries as globals (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on) plus three variables: `event` (the event that triggered the script), `file` (the script's own `java.io.File`), and `context` (the running script's event container). The [first script](/start/first-script/) page walks through a complete example.
 
 ## Reaching Java
 
@@ -65,7 +65,7 @@ fn main() {
   </TabItem>
 </Tabs>
 
-Going the other way, `Java.from(javaList)` copies a Java list or array into a real JS array, and `Java.to(jsArray, "int[]")` builds a Java array from a JS one. All three, plus `Java.isJavaObject` and `Java.addToClasspath`, are typed in `Graal.d.ts` (see [editor setup](/JSMacros/languages/editor-setup/)). The full list of what Graal's `Java` object does is in the GraalJS documentation.
+Going the other way, `Java.from(javaList)` copies a Java list or array into a real JS array, and `Java.to(jsArray, "int[]")` builds a Java array from a JS one. All three, plus `Java.isJavaObject` and `Java.addToClasspath`, are typed in `Graal.d.ts` (see [editor setup](/languages/editor-setup/)). The full list of what Graal's `Java` object does is in the GraalJS documentation.
 
 ### Minecraft class names
 
@@ -104,11 +104,11 @@ fn main() {
   </TabItem>
 </Tabs>
 
-Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The headers use permissive placeholders for Minecraft internals; they don't verify a class name or its methods. See [editor setup](/JSMacros/languages/editor-setup/) for the typed JsMacros API.
+Older scripts written for 1.20 and earlier used Yarn or intermediary names, and should not be expected to resolve on 26.x. The headers use permissive placeholders for Minecraft internals; they don't verify a class name or its methods. See [editor setup](/languages/editor-setup/) for the typed JsMacros API.
 
 ### Reflection as a fallback
 
-When `Java.type` can't see a class, the [`Reflection`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FReflection/) library looks the class up with `Class.forName` through the mod's own class loader:
+When `Java.type` can't see a class, the [`Reflection`](/api/xyz/wagyourtail/jsmacros/core/library/impl/FReflection/) library looks the class up with `Class.forName` through the mod's own class loader:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -140,7 +140,7 @@ fn main() {
 
 ## Callbacks
 
-Java methods that take a callback want a `MethodWrapper`, not a JS function. `JavaWrapper.methodToJava` makes one ([`IFWrapper`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/IFWrapper/) documents the interface):
+Java methods that take a callback want a `MethodWrapper`, not a JS function. `JavaWrapper.methodToJava` makes one ([`IFWrapper`](/api/xyz/wagyourtail/jsmacros/core/library/IFWrapper/) documents the interface):
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -179,14 +179,14 @@ fn main() {
   </TabItem>
 </Tabs>
 
-[`JsMacros.on`](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) takes the event name and the wrapped callback. A second `JavaWrapper.methodToJavaAsync` variant (and a version taking a priority first) runs the callback on a pool thread without making the caller wait.
+[`JsMacros.on`](/api/xyz/wagyourtail/jsmacros/core/library/impl/FJsMacros/) takes the event name and the wrapped callback. A second `JavaWrapper.methodToJavaAsync` variant (and a version taking a priority first) runs the callback on a pool thread without making the caller wait.
 
 Each JS script runs in one Graal context, and Graal only lets one thread inside a context at a time. The mod works around that with a queue: callbacks wait their turn, and calls like `Client.waitTick` hand the turn on while sleeping. Two practical consequences:
 
 - A busy loop in a callback blocks every other callback of that script.
 - `JavaWrapper.deferCurrentTask()` puts the current task at the back of the queue. It is JS only, and calling it so that two tasks wait on each other deadlocks the script.
 
-The [threads and ticks guide](/JSMacros/guides/threads-and-ticks/) covers this in more depth, and [events](/JSMacros/guides/events/) lists what you can listen for.
+The [threads and ticks guide](/guides/threads-and-ticks/) covers this in more depth, and [events](/guides/events/) lists what you can listen for.
 
 ## Graal options
 
@@ -203,4 +203,4 @@ Exceptions coming back from Java show the Java class and message (for example `j
 - Wrong argument count on a Java method becomes `ArityError on method <class>.<method>` with the counts it accepts and how many you gave.
 - Arguments of the wrong type become `OverloadError on method <Class>.<method>`, then the list of signatures that exist and the types you passed.
 
-Both come from calls like `Chat.log()` with the wrong shape, so check the method's page in the [API reference](/JSMacros/api/) first. Anything else keeps Graal's own message.
+Both come from calls like `Chat.log()` with the wrong shape, so check the method's page in the [API reference](/api/) first. Anything else keeps Graal's own message.

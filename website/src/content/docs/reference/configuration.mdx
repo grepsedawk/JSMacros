@@ -18,7 +18,7 @@ Everything lives under `.minecraft/config/jsMacros/`:
 
 ## Editing settings in the hub
 
-Open the hub (`K` by default), then press **Settings** in the top right. The options are grouped under General, Gui, Editor (with Color and Linter Scripts inside it), Languages (with Graal Options inside it), Services, and Profile. Extra Graal Options is under Languages > Graal Options. The [hub page](/JSMacros/start/hub/) covers the rest of the screen.
+Open the hub (`K` by default), then press **Settings** in the top right. The options are grouped under General, Gui, Editor (with Color and Linter Scripts inside it), Languages (with Graal Options inside it), Services, and Profile. Extra Graal Options is under Languages > Graal Options. The [hub page](/start/hub/) covers the rest of the screen.
 
 If you edit `options.json` by hand, quit the game first. The game rewrites the whole file when it saves, so changes made while it runs can be overwritten. If a section fails to parse, the old file is moved to `options.json.v<N>.bak` and defaults are used for it.
 
@@ -26,9 +26,9 @@ If you edit `options.json` by hand, quit the game first. The game rewrites the w
 
 | Option (key) | Default | What it does |
 |---|---|---|
-| Max Joined Lock Time (`core.maxLockTime`) | `500` | Milliseconds a joined script may hold up the thing that triggered it. Past that the script is stopped and an error is logged. Hub-bound triggers are also disabled; `JsMacros.on` listeners have no hub trigger to disable. See [threads and ticks](/JSMacros/guides/threads-and-ticks/). |
+| Max Joined Lock Time (`core.maxLockTime`) | `500` | Milliseconds a joined script may hold up the thing that triggered it. Past that the script is stopped and an error is logged. Hub-bound triggers are also disabled; `JsMacros.on` listeners have no hub trigger to disable. See [threads and ticks](/guides/threads-and-ticks/). |
 | `core.anythingIgnored` | `Sound`, `Tick`, `RecvPacket`, `SendPacket` | Events that do **not** reach scripts listening on the catch-all `ANYTHING` event. Those 4 fire constantly, which is why they are excluded. Specific listeners for them are unaffected. |
-| Disable KEY event when any screen is open (`client.disableKeyWhenScreenOpen`) | `true` | While any screen is open, `Key` events and key-triggered scripts do not fire. Turn it off to bind scripts that should work from the inventory or other screens. It has no effect on pressing keys from a script. See [keybinds](/JSMacros/guides/keybinds/). |
+| Disable KEY event when any screen is open (`client.disableKeyWhenScreenOpen`) | `true` | While any screen is open, `Key` events and key-triggered scripts do not fire. Turn it off to bind scripts that should work from the inventory or other screens. It has no effect on pressing keys from a script. See [keybinds](/guides/keybinds/). |
 
 ## Profile
 
@@ -38,7 +38,7 @@ If you edit `options.json` by hand, quit the game first. The game rewrites the w
 | Current Profile (`core.currentProfile`) | the default | Switches profile now. The current one is saved first, then the new one is loaded (and created empty if it does not exist). |
 | Profile List (`core.profiles`) | one profile, `default` | Every profile and its triggers. |
 
-A profile is a named set of triggers (key and event bindings, each with a script file, an enabled flag, and a joined flag). Your Keys and Events tabs show the current profile's triggers only, and switching profiles swaps them. A fresh `default` profile has 1 trigger: an enabled `ProfileLoad` event that runs `index.js` from the `Macros` folder. [EventProfileLoad](/JSMacros/api/xyz/wagyourtail/jsmacros/core/event/impl/EventProfileLoad/) fires every time a profile loads, so `index.js` is the place for startup code. Services are stored separately (`core.services`) and do not change with the profile.
+A profile is a named set of triggers (key and event bindings, each with a script file, an enabled flag, and a joined flag). Your Keys and Events tabs show the current profile's triggers only, and switching profiles swaps them. A fresh `default` profile has 1 trigger: an enabled `ProfileLoad` event that runs `index.js` from the `Macros` folder. [EventProfileLoad](/api/xyz/wagyourtail/jsmacros/core/event/impl/EventProfileLoad/) fires every time a profile loads, so `index.js` is the place for startup code. Services are stored separately (`core.services`) and do not change with the profile.
 
 In `options.json`, each trigger has a `triggerType` (`KEY_RISING`, `KEY_FALLING`, `KEY_BOTH`, or `EVENT`), an `event` (a key name like `key.keyboard.j`, with modifiers prefixed and joined by `+`, or an event name), a `scriptFile`, and `enabled` and `joined` flags.
 
@@ -67,4 +67,4 @@ In `options.json`, each trigger has a `triggerType` (`KEY_RISING`, `KEY_FALLING`
 | Option (key) | Default | What it does |
 |---|---|---|
 | Show running services (`client.showRunningServices`) | `false` | Starting state of the Show services checkbox on the Running screen. Ticking the checkbox there changes it. |
-| Auto reload services on change (`client.serviceAutoReload`) | `false` | Restarts an enabled, running service when its script file's modified time changes. A service that crashed is restarted the same way. See [services](/JSMacros/guides/services/). |
+| Auto reload services on change (`client.serviceAutoReload`) | `false` | Restarts an enabled, running service when its script file's modified time changes. A service that crashed is restarted the same way. See [services](/guides/services/). |

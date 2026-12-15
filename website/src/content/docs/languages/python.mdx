@@ -30,7 +30,7 @@ Starting with `2.5.0`, JsMacros ignores `config/jsMacros/Extensions/`. If you st
 
 ## Scripts
 
-Save files ending in `.py` or `.python` inside `config/jsMacros/Macros/`. Add triggers in the [macro hub](/JSMacros/start/hub/) just like JavaScript files. The JsMacros libraries (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on), `event`, `file`, and `context` are bound as globals using the same camelCase API as JavaScript.
+Save files ending in `.py` or `.python` inside `config/jsMacros/Macros/`. Add triggers in the [macro hub](/start/hub/) just like JavaScript files. The JsMacros libraries (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on), `event`, `file`, and `context` are bound as globals using the same camelCase API as JavaScript.
 
 Use `JavaWrapper.methodToJava` to hand Python functions to Java callbacks and listeners:
 
@@ -58,4 +58,4 @@ Chat.log(str(items.size()))
 
 ## IDE stubs
 
-Editor autocomplete stubs ship on [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases) as `jsmacros-python-stubs-1.0.0.zip` (and as the `jsmacros-python-stubs` artifact on dev workflow runs). The zip contains `JsMacrosAC/` and setup notes for your editor. Guard imports with `if TYPE_CHECKING:` as shown in [editor setup](/JSMacros/languages/editor-setup/#python) so GraalPy ignores them at runtime.
+Editor autocomplete stubs ship on [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases) as `jsmacros-python-stubs-1.0.0.zip` (and as the `jsmacros-python-stubs` artifact on dev workflow runs). The zip contains `JsMacrosAC/` and setup notes for your editor. Guard imports with `if TYPE_CHECKING:` as shown in [editor setup](/languages/editor-setup/#python) so GraalPy ignores them at runtime.

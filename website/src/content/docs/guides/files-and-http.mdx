@@ -5,13 +5,13 @@ description: Read and write files with the FS library, call web APIs with Reques
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-2 libraries cover talking to the outside world. [FS](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) reads and writes files, and [Request](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FRequest/) makes HTTP and websocket calls. Both are plain Java underneath, which is why a few things below are blunter than you might expect.
+2 libraries cover talking to the outside world. [FS](/api/xyz/wagyourtail/jsmacros/core/library/impl/FFS/) reads and writes files, and [Request](/api/xyz/wagyourtail/jsmacros/core/library/impl/FRequest/) makes HTTP and websocket calls. Both are plain Java underneath, which is why a few things below are blunter than you might expect.
 
 ## Files
 
 Paths you give FS are relative to the folder the running script lives in (for a script run without a file, that falls back to `config/jsMacros/Macros/`). If your script is `Macros/tools/counter.js`, then `FS.open("count.txt")` is `Macros/tools/count.txt`.
 
-`FS.open(path)` returns a [FileHandler](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/FileHandler/), and that does the reading and writing. A counter that survives restarts, like so:
+`FS.open(path)` returns a [FileHandler](/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/FileHandler/), and that does the reading and writing. A counter that survives restarts, like so:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -135,7 +135,7 @@ fn main() {
 
 ## HTTP
 
-`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode`, and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail (or use `try_call` in Rust):
+`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode`, and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail (or use `try_call` in Rust):
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -199,11 +199,11 @@ fn main() {
 
 (Replace `api.example.com` with a real API; that one is a placeholder.) `Response.json()` is deprecated and returns nothing useful; parse `text()` yourself.
 
-For other methods or more control, `Request.create(url)` gives an [HTTPRequest](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest/) you can add headers to and send with `get()`, `post(data)`, `put(data)`, or `send(method, data)`. It also has `setConnectTimeout` and `setReadTimeout`, but the request code never applies them to the connection, so don't count on them to stop a request that hangs.
+For other methods or more control, `Request.create(url)` gives an [HTTPRequest](/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest/) you can add headers to and send with `get()`, `post(data)`, `put(data)`, or `send(method, data)`. It also has `setConnectTimeout` and `setReadTimeout`, but the request code never applies them to the connection, so don't count on them to stop a request that hangs.
 
 ### Websockets
 
-`Request.createWS(url)` returns a [Websocket](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/Websocket/). Assign callbacks to its `onConnect`, `onTextMessage`, `onDisconnect`, `onError`, and `onFrame` fields, then call `connect()`. The callbacks need `JavaWrapper.methodToJava` (`JsMacros::wrap` in Rust), same as other listeners:
+`Request.createWS(url)` returns a [Websocket](/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/Websocket/). Assign callbacks to its `onConnect`, `onTextMessage`, `onDisconnect`, `onError`, and `onFrame` fields, then call `connect()`. The callbacks need `JavaWrapper.methodToJava` (`JsMacros::wrap` in Rust), same as other listeners:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -271,7 +271,7 @@ fn main() {
   </TabItem>
 </Tabs>
 
-When you are done, `ws.close()`. Callbacks only fire while the script that created the socket is still alive, so use a [service](/JSMacros/guides/services/) for a long-lived connection.
+When you are done, `ws.close()`. Callbacks only fire while the script that created the socket is still alive, so use a [service](/guides/services/) for a long-lived connection.
 
 ## What scripts can do
 

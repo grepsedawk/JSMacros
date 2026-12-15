@@ -9,7 +9,7 @@ hero:
     file: ../../assets/logo.png
   actions:
     - text: Get started
-      link: /JSMacros/start/install/
+      link: /start/install/
       icon: right-arrow
     - text: Download on Modrinth
       link: https://modrinth.com/mod/jsmacros-reloaded
@@ -82,26 +82,26 @@ fn main() {
   </TabItem>
 </Tabs>
 
-[GlobalVars](/JSMacros/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) keeps the flag between runs, [Chat](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FChat/) prints to your chat window, and [Client.waitTick](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FClient/) pauses the script for 20 ticks (about a second). The [first script walkthrough](/JSMacros/start/first-script/) shows how to bind it to a key.
+[GlobalVars](/api/xyz/wagyourtail/jsmacros/core/library/impl/FGlobalVars/) keeps the flag between runs, [Chat](/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FChat/) prints to your chat window, and [Client.waitTick](/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FClient/) pauses the script for 20 ticks (about a second). The [first script walkthrough](/start/first-script/) shows how to bind it to a key.
 
 <CardGrid>
   <Card title="Events and triggers" icon="rocket">
-    Run a script on a key press or on any of the game events. [Read the guide](/JSMacros/guides/events/).
+    Run a script on a key press or on any of the game events. [Read the guide](/guides/events/).
   </Card>
   <Card title="Drawing" icon="pencil">
-    Put text, shapes, and items on the HUD and in the world. [Rendering guide](/JSMacros/guides/rendering/).
+    Put text, shapes, and items on the HUD and in the world. [Rendering guide](/guides/rendering/).
   </Card>
   <Card title="Languages" icon="puzzle">
-    [JavaScript](/JSMacros/languages/javascript/) is built in; [Ruby](/JSMacros/languages/ruby/), [Python](/JSMacros/languages/python/), and [Rust](/JSMacros/languages/rust/) ship as companion mods.
+    [JavaScript](/languages/javascript/) is built in; [Ruby](/languages/ruby/), [Python](/languages/python/), and [Rust](/languages/rust/) ship as companion mods.
   </Card>
   <Card title="Services" icon="setting">
-    Scripts that start with the game and keep running. [Services guide](/JSMacros/guides/services/).
+    Scripts that start with the game and keep running. [Services guide](/guides/services/).
   </Card>
   <Card title="API reference" icon="open-book">
-    Every library, event, and helper class. [Browse the API](/JSMacros/api/).
+    Every library, event, and helper class. [Browse the API](/api/).
   </Card>
   <Card title="Examples" icon="document">
-    Working scripts to copy from. [See examples](/JSMacros/guides/examples/).
+    Working scripts to copy from. [See examples](/guides/examples/).
   </Card>
 </CardGrid>
 
@@ -109,15 +109,15 @@ fn main() {
 
 | Language | Runtime | Files | Requirements |
 | --- | --- | --- | --- |
-| [JavaScript](/JSMacros/languages/javascript/) | Bundled GraalJS `24.0.1` | `.js` | Included in JsMacros `26+` |
-| [Ruby](/JSMacros/languages/ruby/) | JRuby (`jsmacros-ruby`) | `.rb` | JsMacros `2.0+` and Fabric Language Kotlin |
-| [Python](/JSMacros/languages/python/) | GraalPy `24.0.1` (`jsmacros-python`) | `.py`, `.python` | JsMacros `2.5.x`, Java `25`, and Fabric Loader `0.19.3+` |
-| [Rust](/JSMacros/languages/rust/) | Local `rustc` (`jsmacros-rust`, `0.1.0`) | `.rs` | JsMacros `2.4+` and `rustc` `1.80+` on launcher `PATH` |
+| [JavaScript](/languages/javascript/) | Bundled GraalJS `24.0.1` | `.js` | Included in JsMacros `26+` |
+| [Ruby](/languages/ruby/) | JRuby (`jsmacros-ruby`) | `.rb` | JsMacros `2.0+` and Fabric Language Kotlin |
+| [Python](/languages/python/) | GraalPy `24.0.1` (`jsmacros-python`) | `.py`, `.python` | JsMacros `2.5.x`, Java `25`, and Fabric Loader `0.19.3+` |
+| [Rust](/languages/rust/) | Local `rustc` (`jsmacros-rust`, `0.1.0`) | `.rs` | JsMacros `2.4+` and `rustc` `1.80+` on launcher `PATH` |
 
 ## Start here
 
-<LinkCard title="Install the mod" description="Download the single jar for Minecraft 26.1 to 26.4 and drop it in mods." href="/JSMacros/start/install/" />
+<LinkCard title="Install the mod" description="Download the single jar for Minecraft 26.1 to 26.4 and drop it in mods." href="/start/install/" />
 
 ## Where this came from
 
-JsMacros 26+ is a fork of [wagyourtail/JsMacros](https://github.com/wagyourtail/JsMacros), licensed MPL-2.0. More on the [about page](/JSMacros/project/about/).
+JsMacros 26+ is a fork of [wagyourtail/JsMacros](https://github.com/wagyourtail/JsMacros), licensed MPL-2.0. More on the [about page](/project/about/).

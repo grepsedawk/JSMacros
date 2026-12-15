@@ -2,8 +2,6 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { loadApi } from './src/lib/api.mjs';
 
-const site = 'https://grepsedawk.github.io';
-const base = '/JSMacros';
 const repo = 'https://github.com/grepsedawk/JSMacros';
 
 const api = loadApi();
@@ -14,8 +12,7 @@ const apiLinks = (kind) =>
 		.map((entry) => ({ label: entry.title, link: `/api/${entry.slug}/` }));
 
 export default defineConfig({
-	site,
-	base,
+	site: 'https://jsmacros.com',
 	integrations: [
 		starlight({
 			title: 'JsMacros 26+',

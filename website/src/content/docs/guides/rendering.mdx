@@ -5,23 +5,23 @@ description: Put text, rectangles and items on the HUD with Draw2D, and boxes, l
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Everything you draw comes from the [Hud library](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FHud/). `Hud.createDraw2D()` gives you a layer that is drawn over the game screen, and `Hud.createDraw3D()` gives you a layer that is drawn in the world. Nothing shows until you call `register()` on the layer, and it keeps showing until you call `unregister()`.
+Everything you draw comes from the [Hud library](/api/xyz/wagyourtail/jsmacros/client/api/library/impl/FHud/). `Hud.createDraw2D()` gives you a layer that is drawn over the game screen, and `Hud.createDraw3D()` gives you a layer that is drawn in the world. Nothing shows until you call `register()` on the layer, and it keeps showing until you call `unregister()`.
 
 ## Draw2D
 
-A [Draw2D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw2D/) holds a list of elements, each with a position in scaled GUI pixels (the same units the game UI uses, so a window is usually a few hundred wide, not 1920). `d.getWidth()` and `d.getHeight()` give the current size.
+A [Draw2D](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw2D/) holds a list of elements, each with a position in scaled GUI pixels (the same units the game UI uses, so a window is usually a few hundred wide, not 1920). `d.getWidth()` and `d.getHeight()` give the current size.
 
 | Add with | Element |
 |---|---|
-| `addText(text, x, y, color, shadow)` | [Text](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Text/), from a string or a TextHelper |
-| `addRect(x1, y1, x2, y2, color)` | [Rect](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Rect/), corner to corner, with optional `alpha` and `rotation` |
-| `addLine(x1, y1, x2, y2, color)` | [Line](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Line/), optional `width` |
-| `addItem(x, y, id)` | [Item](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Item/), by id like `"minecraft:diamond"` or an ItemStackHelper |
-| `addImage(...)` | [Image](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Image/), from a registered texture id and a region of it |
+| `addText(text, x, y, color, shadow)` | [Text](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Text/), from a string or a TextHelper |
+| `addRect(x1, y1, x2, y2, color)` | [Rect](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Rect/), corner to corner, with optional `alpha` and `rotation` |
+| `addLine(x1, y1, x2, y2, color)` | [Line](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Line/), optional `width` |
+| `addItem(x, y, id)` | [Item](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Item/), by id like `"minecraft:diamond"` or an ItemStackHelper |
+| `addImage(...)` | [Image](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components/Image/), from a registered texture id and a region of it |
 
 Colors are `0xRRGGBB` numbers. Each `add*` returns the element, so you can keep it and change it later with setters like `setText`, `setColor`, or `moveTo`. There are matching `remove*` calls on the layer, and `setVisible(false)` hides the whole layer without unregistering it.
 
-`addText` and `setText` measure the text on the Minecraft thread, so the width is ready when the call returns. Like `Client.waitTick`, the wait lets your script's other callbacks run in the meantime. Text builders measure the same way, so the same applies to them. If your script is in a [joined event](/JSMacros/guides/threads-and-ticks/#joined-events-and-the-waittick-error), release the event lock before calling any of these. Otherwise the call throws because Minecraft is waiting for your script. Measuring also throws in one script's callback when another script calls that callback directly, for example through a function shared in `GlobalVars`. A `JsMacros.runScript` completion callback can measure, since the finished script no longer needs its turn. A `JsMacros.waitForEvent` filter or `runBeforeWaiting` callback can't: the thread that fired the event waits for it, and that may be the Minecraft thread.
+`addText` and `setText` measure the text on the Minecraft thread, so the width is ready when the call returns. Like `Client.waitTick`, the wait lets your script's other callbacks run in the meantime. Text builders measure the same way, so the same applies to them. If your script is in a [joined event](/guides/threads-and-ticks/#joined-events-and-the-waittick-error), release the event lock before calling any of these. Otherwise the call throws because Minecraft is waiting for your script. Measuring also throws in one script's callback when another script calls that callback directly, for example through a function shared in `GlobalVars`. A `JsMacros.runScript` completion callback can measure, since the finished script no longer needs its turn. A `JsMacros.waitForEvent` filter or `runBeforeWaiting` callback can't: the thread that fired the event waits for it, and that may be the Minecraft thread.
 
 Build the elements in `setOnInit`, since `register()` clears the layer before calling that function. A small HUD readout, like so:
 
@@ -91,7 +91,7 @@ fn main() {
   </TabItem>
 </Tabs>
 
-The last line only works in a [service](/JSMacros/guides/services/), where `event` is an [EventService](/JSMacros/api/xyz/wagyourtail/jsmacros/core/service/EventService/). It unregisters the layer when the service stops, and the service won't end on its own while something is set to unregister. Layers live in a global list and are not removed automatically when a plain script ends, so call `hud.unregister()` yourself there.
+The last line only works in a [service](/guides/services/), where `event` is an [EventService](/api/xyz/wagyourtail/jsmacros/core/service/EventService/). It unregisters the layer when the service stops, and the service won't end on its own while something is set to unregister. Layers live in a global list and are not removed automatically when a plain script ends, so call `hud.unregister()` yourself there.
 
 ### Updating on resize with setOnInit
 
@@ -264,12 +264,12 @@ hud.call("textBuilder", &["Low health".into()])
 
 ## Draw3D
 
-A [Draw3D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw3D/) draws in world coordinates, so you pass block positions or entity positions instead of pixels. Create one with `Hud.createDraw3D()` and `register()` it the same way.
+A [Draw3D](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/Draw3D/) draws in world coordinates, so you pass block positions or entity positions instead of pixels. Create one with `Hud.createDraw3D()` and `register()` it the same way.
 
-- `addBox(x1, y1, z1, x2, y2, z2, color, fillColor, fill)` is a [Box](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Box/) between 2 corners, with an optional filled interior.
-- `addLine(x1, y1, z1, x2, y2, z2, color)` is a [Line3D](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Line3D/).
-- `addTraceLine(x, y, z, color)` draws a [TraceLine](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/TraceLine/) from you to a point, which is handy for pointing at something far away.
-- `addEntityTraceLine(entity, color)` is an [EntityTraceLine](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/EntityTraceLine/), the same idea but aimed at an entity.
+- `addBox(x1, y1, z1, x2, y2, z2, color, fillColor, fill)` is a [Box](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Box/) between 2 corners, with an optional filled interior.
+- `addLine(x1, y1, z1, x2, y2, z2, color)` is a [Line3D](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Line3D/).
+- `addTraceLine(x, y, z, color)` draws a [TraceLine](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/TraceLine/) from you to a point, which is handy for pointing at something far away.
+- `addEntityTraceLine(entity, color)` is an [EntityTraceLine](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/EntityTraceLine/), the same idea but aimed at an entity.
 - `addPoint(x, y, z, radius, color)` makes a small box centered on a point.
 
 Outline the block you are standing on and draw a line to the first zombie the world reports, if there is one, like so:
@@ -406,7 +406,7 @@ d3d.call("traceLineBuilder", &[])
 
 ### Surfaces
 
-A [Surface](/JSMacros/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Surface/) is a flat panel placed in the world that you fill with Draw2D elements (text, rectangles, items), so you can put a sign or a label anywhere. A surface is a Draw2D itself, so it has the same `addText`, `addRect`, and `addItem` calls, with coordinates in the panel's own units.
+A [Surface](/api/xyz/wagyourtail/jsmacros/client/api/classes/render/components3d/Surface/) is a flat panel placed in the world that you fill with Draw2D elements (text, rectangles, items), so you can put a sign or a label anywhere. A surface is a Draw2D itself, so it has the same `addText`, `addRect`, and `addItem` calls, with coordinates in the panel's own units.
 
 `size(width, height)` is in blocks. `minSubdivisions(n)` sets how many drawing units the shorter side has, so `size(2, 1)` with `minSubdivisions(100)` gives you a panel 200 units wide and 100 tall, where an element at x=0 to 200 spans the full 2 blocks. The default is 1, which is almost never what you want, so set it.
 

@@ -34,18 +34,18 @@ For JavaScript, use the [project config below](#add-them-to-your-project) with t
 
 ## Download the headers
 
-Starting with 2.5.0, [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) include `jsmacros-typescript-<profile>-<version>.zip` and `.tgz`. The mod uses one universal jar, but headers are generated separately for each Minecraft profile. Match both the mod version and Minecraft profile using the table below. Release 2.4.0 has no TypeScript archives; you can [generate them from matching source](/JSMacros/project/building/#generating-the-api-docs).
+Starting with 2.5.0, [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) include `jsmacros-typescript-<profile>-<version>.zip` and `.tgz`. The mod uses one universal jar, but headers are generated separately for each Minecraft profile. Match both the mod version and Minecraft profile using the table below. Release 2.4.0 has no TypeScript archives; you can [generate them from matching source](/project/building/#generating-the-api-docs).
 
 For the latest development headers, use these downloads:
 
 | Minecraft | Headers | npm tarball |
 | --- | --- | --- |
-| 26.1, 26.1.1, 26.1.2 | [zip](/JSMacros/downloads/jsmacros-typescript-26.1.zip) | [tgz](/JSMacros/downloads/jsmacros-typescript-26.1.tgz) |
-| 26.2 | [zip](/JSMacros/downloads/jsmacros-typescript-26.2.zip) | [tgz](/JSMacros/downloads/jsmacros-typescript-26.2.tgz) |
-| 26.3 | [zip](/JSMacros/downloads/jsmacros-typescript-26.3.zip) | [tgz](/JSMacros/downloads/jsmacros-typescript-26.3.tgz) |
-| 26.4 | [zip](/JSMacros/downloads/jsmacros-typescript-26.4.zip) | [tgz](/JSMacros/downloads/jsmacros-typescript-26.4.tgz) |
+| 26.1, 26.1.1, 26.1.2 | [zip](/downloads/jsmacros-typescript-26.1.zip) | [tgz](/downloads/jsmacros-typescript-26.1.tgz) |
+| 26.2 | [zip](/downloads/jsmacros-typescript-26.2.zip) | [tgz](/downloads/jsmacros-typescript-26.2.tgz) |
+| 26.3 | [zip](/downloads/jsmacros-typescript-26.3.zip) | [tgz](/downloads/jsmacros-typescript-26.3.tgz) |
+| 26.4 | [zip](/downloads/jsmacros-typescript-26.4.zip) | [tgz](/downloads/jsmacros-typescript-26.4.tgz) |
 
-The [unversioned zip](/JSMacros/downloads/jsmacros-typescript.zip) follows the newest Minecraft profile on `main`. These site downloads can be ahead of a release. `package.json` inside the bundle records its version and supported Minecraft versions.
+The [unversioned zip](/downloads/jsmacros-typescript.zip) follows the newest Minecraft profile on `main`. These site downloads can be ahead of a release. `package.json` inside the bundle records its version and supported Minecraft versions.
 
 ## Add them to your project
 
@@ -145,7 +145,7 @@ npm install --save-dev ./jsmacros-typescript-26.4-VERSION.tgz
 Use the package name npm added to `devDependencies` as the only entry in `compilerOptions.types`, without a Minecraft profile suffix. Remove `types/index.d.ts` from `include` and any previously extracted headers.
 
 <Aside type="caution">
-The main JsMacros API is typed. Minecraft and JOML internals are permissive placeholders, and identifier aliases such as `ItemId` accept strings rather than checking registry contents. These aren't complete Minecraft mappings. See the [API reference](/JSMacros/api/) for method details.
+The main JsMacros API is typed. Minecraft and JOML internals are permissive placeholders, and identifier aliases such as `ItemId` accept strings rather than checking registry contents. These aren't complete Minecraft mappings. See the [API reference](/api/) for method details.
 </Aside>
 
 ## Open scripts from the mod
@@ -165,9 +165,9 @@ if TYPE_CHECKING:
 
 `TYPE_CHECKING` is true for the type checker and false at runtime, so the stubs don't replace the globals JsMacros provides.
 
-To generate the TypeScript headers yourself, see [building from source](/JSMacros/project/building/#generating-the-api-docs). The Python stub generator lives in the `jsmacros-python` repo.
+To generate the TypeScript headers yourself, see [building from source](/project/building/#generating-the-api-docs). The Python stub generator lives in the `jsmacros-python` repo.
 
 ## Ruby and Rust
 
-- **Ruby** uses the Java API in snake_case without standalone type headers. Check the [API reference](/JSMacros/api/) and [Ruby scripting](/JSMacros/languages/ruby/) for naming rules.
-- **Rust** compiles scripts against the `jsmacros` crate bundled inside the mod jar (`rustc --edition=2021`), and does not currently publish a standalone Cargo crate or generated stubs for `rust-analyzer`. Open a plain `.rs` editor and use [Rust scripting](/JSMacros/languages/rust/#using-the-full-jsmacros-and-java-api) together with the [API reference](/JSMacros/api/) for generated `jsmacros::api` signatures.
+- **Ruby** uses the Java API in snake_case without standalone type headers. Check the [API reference](/api/) and [Ruby scripting](/languages/ruby/) for naming rules.
+- **Rust** compiles scripts against the `jsmacros` crate bundled inside the mod jar (`rustc --edition=2021`), and does not currently publish a standalone Cargo crate or generated stubs for `rust-analyzer`. Open a plain `.rs` editor and use [Rust scripting](/languages/rust/#using-the-full-jsmacros-and-java-api) together with the [API reference](/api/) for generated `jsmacros::api` signatures.
