@@ -20,6 +20,8 @@ on:
       - src/main/resources/assets/jsmacros/icon.png
       - .github/workflows/modrinth-description.yml
   workflow_dispatch:
+  release:
+    types: [edited]
   workflow_call:
     secrets:
       MODRINTH_TOKEN:
@@ -30,6 +32,7 @@ permissions:
 
 jobs:
   validate:
+    if: github.event_name != 'release' || !github.event.release.draft
     runs-on: ubuntu-latest
     concurrency:
       group: modrinth-validate-${{ github.ref }}
@@ -51,7 +54,7 @@ jobs:
 
   sync:
     needs: validate
-    if: github.repository == 'grepsedawk/JSMacros' && (github.ref == 'refs/heads/main' || github.event_name == 'release')
+    if: github.repository == 'grepsedawk/JSMacros' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.draft))
     runs-on: ubuntu-latest
     concurrency: modrinth-description
     steps:
@@ -66,16 +69,18 @@ jobs:
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > release.json
           node scripts/modrinth-description.mjs README.md release.json src/fabric/resources/fabric.mod.json > patch.json
-      - name: Update the Modrinth project metadata and icon
+      - name: Update the Modrinth project metadata, icon, and version changelogs
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        shell: bash
         run: |
           set -euo pipefail
           if [ -z "$MODRINTH_TOKEN" ]; then
             echo '::warning::Skipping Modrinth sync: no MODRINTH_TOKEN configured.'
             exit 0
           fi
-          api=https://api.modrinth.com/v2/project/XcnNwheM
+          base=https://api.modrinth.com/v2
+          api="$base/project/XcnNwheM"
           ua='grepsedawk/JSMacros/modrinth-sync (https://github.com/grepsedawk/JSMacros)'
           curl --fail-with-body --max-time 30 -sS -X PATCH -H "Authorization: $MODRINTH_TOKEN" \
             -A "$ua" -H 'Content-Type: application/json' \
@@ -83,3 +88,19 @@ jobs:
           curl --fail-with-body --max-time 30 -sS -X PATCH -H "Authorization: $MODRINTH_TOKEN" \
             -A "$ua" -H 'Content-Type: image/png' \
             --data-binary @src/main/resources/assets/jsmacros/icon.png "$api/icon?ext=png"
+          curl --fail-with-body --max-time 30 -sS -H "Authorization: $MODRINTH_TOKEN" \
+            -A "$ua" "$api/version?include_changelog=true" > modrinth-versions.json
+          node scripts/modrinth-description.mjs --version-patches \
+            release.json modrinth-versions.json src/fabric/resources/fabric.mod.json \
+            > version-patches.json
+          count=$(jq 'length' version-patches.json)
+          echo "Updating $count Modrinth version changelog(s)"
+          while IFS= read -r item; do
+            vid=$(jq -r '.id' <<< "$item")
+            vnum=$(jq -r '.version_number' <<< "$item")
+            jq -c '.body' <<< "$item" | curl --fail-with-body --max-time 30 -sS -X PATCH \
+              -H "Authorization: $MODRINTH_TOKEN" \
+              -A "$ua" -H 'Content-Type: application/json' \
+              --data-binary @- "$base/version/$vid"
+            echo "Updated Modrinth changelog for $vnum ($vid)"
+          done < <(jq -c '.[]' version-patches.json)

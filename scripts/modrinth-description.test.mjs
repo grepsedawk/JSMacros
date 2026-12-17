@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { latestStableRelease, projectBody, projectPatch } from './modrinth-description.mjs';
+import { latestStableRelease, projectBody, projectPatch, versionChangelog, versionPatches } from './modrinth-description.mjs';
 
 const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const modMeta = JSON.parse(readFileSync(new URL('../src/fabric/resources/fabric.mod.json', import.meta.url), 'utf8'));
@@ -90,4 +90,159 @@ test('select the newest published stable release across all API pages', () => {
     assert.equal(latestStableRelease([[latest, ...pages[0]], pages[1]]), latest);
     assert.throws(() => latestStableRelease([[uncheckedBeta, prerelease, draft, unpublished]]), /stable/);
     assert.throws(() => latestStableRelease([]), /stable/);
+});
+
+test('versionChangelog formats release notes, linkifies issues, and appends release link once', () => {
+    const githubRelease = {
+        tag_name: 'v2.5.0',
+        html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.5.0',
+        published_at: '2026-12-14T11:01:12Z',
+        body: [
+            '## Also in 2.5.0\r',
+            '\r',
+            'Fixed in #10 and (#24).\r',
+            'Already linked [Fix #11](https://github.com/grepsedawk/JSMacros/pull/11) and [Support 26.4 (#16)](https://github.com/grepsedawk/JSMacros/pull/16).\r',
+            'Ignore `#12`, https://example.com/docs#13, and entity &#10;.\r',
+            '```js\r',
+            '// keep #14 untouched\r',
+            '```\r',
+            '~~~\r',
+            '#15 inside tilde fence\r',
+            '~~~\r',
+        ].join('\n'),
+    };
+
+    const rendered = versionChangelog(githubRelease, modMeta);
+    assert.ok(!rendered.includes('\r'));
+    assert.match(rendered, /## Also in 2\.5\.0/);
+    assert.match(rendered, /Fixed in \[#10\]\(https:\/\/github\.com\/grepsedawk\/JSMacros\/issues\/10\) and \(\[#24\]\(https:\/\/github\.com\/grepsedawk\/JSMacros\/issues\/24\)\)\./);
+    assert.match(rendered, /\[Fix #11\]\(https:\/\/github\.com\/grepsedawk\/JSMacros\/pull\/11\)/);
+    assert.match(rendered, /\[Support 26\.4 \(#16\)\]\(https:\/\/github\.com\/grepsedawk\/JSMacros\/pull\/16\)/);
+    assert.match(rendered, /Ignore `#12`, https:\/\/example\.com\/docs#13, and entity &#10;\./);
+    assert.match(rendered, /\/\/ keep #14 untouched/);
+    assert.match(rendered, /#15 inside tilde fence/);
+    assert.ok(rendered.endsWith(`\n\n[GitHub release](${githubRelease.html_url})`));
+
+    const derived = versionChangelog({
+        ...githubRelease,
+        body: 'Fixed #10.',
+    });
+    assert.equal(derived, `Fixed [#10](https://github.com/grepsedawk/JSMacros/issues/10).\n\n[GitHub release](${githubRelease.html_url})`);
+
+    const alreadyLinked = versionChangelog({
+        ...githubRelease,
+        body: 'Notes at HTTPS://GITHUB.COM/grepsedawk/JSMacros/releases/tag/v2.5.0',
+    }, modMeta);
+    assert.equal(alreadyLinked, 'Notes at HTTPS://GITHUB.COM/grepsedawk/JSMacros/releases/tag/v2.5.0');
+
+    const rc = versionChangelog({
+        tag_name: 'v2.6.0-rc.1',
+        html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.6.0-rc.1',
+        published_at: '2026-12-16T00:00:00Z',
+        prerelease: true,
+        body: 'RC fixes #33.',
+    }, modMeta);
+    assert.equal(rc, 'RC fixes [#33](https://github.com/grepsedawk/JSMacros/issues/33).\n\n[GitHub release](https://github.com/grepsedawk/JSMacros/releases/tag/v2.6.0-rc.1)');
+
+    assert.throws(() => versionChangelog({ ...githubRelease, draft: true }, modMeta), /published/);
+    assert.throws(() => versionChangelog({ ...githubRelease, published_at: null }, modMeta), /published/);
+    assert.throws(() => versionChangelog({ ...githubRelease, html_url: 'http://example.com/r' }, modMeta), /https:\/\//);
+    assert.throws(() => versionChangelog({ ...githubRelease, body: '   \r\n  ' }, modMeta), /non-empty/);
+});
+
+test('versionPatches matches releases to Modrinth versions and skips up-to-date or unsafe entries', () => {
+    const pages = [[
+        {
+            tag_name: 'v2.6.0-rc.1',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.6.0-rc.1',
+            published_at: '2026-12-16T00:00:00Z',
+            prerelease: true,
+            body: 'RC notes.',
+        },
+        {
+            tag_name: 'v2.5.0',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.5.0',
+            published_at: '2026-12-14T00:00:00Z',
+            body: 'Universal notes.',
+        },
+        {
+            tag_name: 'v2.4.0',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.4.0',
+            published_at: '2026-12-12T00:00:00Z',
+            draft: true,
+            body: 'Draft should be ignored.',
+        },
+        {
+            tag_name: 'v2.3.1',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.3.1',
+            published_at: '2026-12-10T00:00:00Z',
+            body: '   ',
+        },
+    ], [
+        {
+            tag_name: 'v2.3.0',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.3.0',
+            published_at: '2026-12-09T00:00:00Z',
+            body: 'Per-profile notes.',
+        },
+        {
+            tag_name: 'v2.1.0+26.2',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.1.0%2B26.2',
+            published_at: '2026-07-08T00:00:00Z',
+            body: 'MC 26.2 port.',
+        },
+    ]];
+
+    const versions = [
+        { id: 'verRc1', version_number: '2.6.0-rc.1+fabric', game_versions: ['26.4'], changelog: 'Old' },
+        { id: 'ver250', version_number: '2.5.0+fabric', game_versions: ['26.1', '26.4'], changelog: 'Universal notes.\r\n\r\n[GitHub release](https://github.com/grepsedawk/JSMacros/releases/tag/v2.5.0)' },
+        { id: 'ver240', version_number: '2.4.0+fabric', game_versions: ['26.4'], changelog: 'Keep existing 2.4.0 changelog' },
+        { id: 'ver231', version_number: '2.3.1+fabric', game_versions: ['26.4'], changelog: 'Keep existing 2.3.1 changelog' },
+        { id: 'ver230a', version_number: '2.3.0+26.4-fabric', game_versions: ['26.4'], changelog: 'Old' },
+        { id: 'ver230b', version_number: '2.3.0+26.1-fabric', game_versions: ['26.1', '26.1.1', '26.1.2'], changelog: null },
+        { id: 'ver210b', version_number: '2.1.0+26.2-fabric', game_versions: ['26.2'], changelog: 'Old' },
+        { id: 'ver210a', version_number: '2.1.0+26.1-fabric', game_versions: ['26.1'], changelog: 'Should stay untouched' },
+    ];
+
+    const patches = versionPatches(pages, versions, modMeta);
+    assert.deepEqual(patches.map((p) => p.id), ['verRc1', 'ver230a', 'ver230b', 'ver210b']);
+    assert.equal(patches[3].body.changelog, 'MC 26.2 port.\n\n[GitHub release](https://github.com/grepsedawk/JSMacros/releases/tag/v2.1.0%2B26.2)');
+
+    assert.throws(() => versionPatches(pages, [{ id: '../bad', version_number: '2.5.0+fabric' }], modMeta), /alphanumeric/);
+    assert.throws(() => versionPatches(pages, [{ id: '', version_number: '2.5.0+fabric' }], modMeta), /alphanumeric/);
+});
+
+test('CLI supports --version-changelog and --version-patches', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jsm-modrinth-cli-'));
+    try {
+        const singleRelease = {
+            tag_name: 'v2.5.0',
+            html_url: 'https://github.com/grepsedawk/JSMacros/releases/tag/v2.5.0',
+            published_at: '2026-12-14T11:01:12Z',
+            body: 'Fixed #24.',
+        };
+        const singlePath = join(dir, 'release.json');
+        const pagesPath = join(dir, 'releases.json');
+        const versionsPath = join(dir, 'versions.json');
+        writeFileSync(singlePath, JSON.stringify(singleRelease));
+        writeFileSync(pagesPath, JSON.stringify([[singleRelease]]));
+        writeFileSync(versionsPath, JSON.stringify([
+            { id: 'uKKledfp', version_number: '2.5.0+fabric', game_versions: ['26.4'], changelog: 'Old' },
+        ]));
+
+        const scriptPath = new URL('./modrinth-description.mjs', import.meta.url).pathname;
+        const modJsonPath = new URL('../src/fabric/resources/fabric.mod.json', import.meta.url).pathname;
+
+        const rendered = execFileSync(process.execPath, [scriptPath, '--version-changelog', singlePath, modJsonPath], { encoding: 'utf8' });
+        assert.equal(rendered, 'Fixed [#24](https://github.com/grepsedawk/JSMacros/issues/24).\n\n[GitHub release](https://github.com/grepsedawk/JSMacros/releases/tag/v2.5.0)\n');
+
+        const patches = JSON.parse(execFileSync(process.execPath, [scriptPath, '--version-patches', pagesPath, versionsPath, modJsonPath], { encoding: 'utf8' }));
+        assert.deepEqual(patches, [{
+            id: 'uKKledfp',
+            version_number: '2.5.0+fabric',
+            body: { changelog: rendered.trim() },
+        }]);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
