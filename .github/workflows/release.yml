@@ -256,11 +256,26 @@ jobs:
 
       - name: Publish the universal jar
         if: env.MODRINTH_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        shell: bash
         run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" > "$RUNNER_TEMP/release.json"
+          if jq -e '(.body // "" | gsub("^\\s+|\\s+$"; "")) != ""' "$RUNNER_TEMP/release.json" > /dev/null; then
+            node scripts/modrinth-description.mjs --version-changelog \
+              "$RUNNER_TEMP/release.json" src/fabric/resources/fabric.mod.json \
+              > "$RUNNER_TEMP/modrinth-changelog.md"
+            EXTRA_ARGS+=("-PmodrinthChangelogFile=$RUNNER_TEMP/modrinth-changelog.md")
+          fi
           ./gradlew publishMods \
             -Pchannel="$CHANNEL" \
             -Pmod_version="$MOD_VERSION" \
-            -PvalidatedUniversalSha256="$VALIDATED_UNIVERSAL_SHA256"
+            -PvalidatedUniversalSha256="$VALIDATED_UNIVERSAL_SHA256" \
+            ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 
       # mod-publish-plugin cannot set the environment field per version.
       - name: Mark the exact Modrinth version as client-side

@@ -574,12 +574,22 @@ val modrinthProjectId = providers.gradleProperty("modrinth_id")
     .orElse(providers.environmentVariable("MODRINTH_PROJECT"))
 val modrinthToken = providers.gradleProperty("modrinth_token")
     .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
+val modrinthChangelogFile = providers.gradleProperty("modrinthChangelogFile")
 
-fun modrinthChangelog(): String = """
+val defaultModrinthChangelog = """
     JsMacros 26+ ${project.version} for Fabric on Minecraft ${allMinecraftVersions.joinToString()}. Replace your previous JsMacros jar.
 
-    Full changelog: https://github.com/grepsedawk/JsMacros/releases/tag/v${project.version}
+    [GitHub release](https://github.com/grepsedawk/JSMacros/releases/tag/v${project.version})
 """.trimIndent()
+val rootDir = layout.projectDirectory
+val modrinthChangelog = modrinthChangelogFile.map { path ->
+    val changelogFile = File(path).let { if (it.isAbsolute) it else rootDir.file(path).asFile }
+    val notes = changelogFile.takeIf(File::isFile)?.readText()?.trim().orEmpty()
+    if (notes.isEmpty()) {
+        throw GradleException("Modrinth changelog file is missing or empty: $path")
+    }
+    notes
+}.orElse(defaultModrinthChangelog)
 
 publishMods {
     val publishModrinth = modrinthToken.isPresent && channel != "dev"
@@ -592,7 +602,7 @@ publishMods {
             modLoaders.set(listOf("fabric"))
             version.set("${project.version}+fabric")
             displayName.set("JsMacros 26+ ${project.version} (Fabric)")
-            changelog.set(modrinthChangelog())
+            changelog.set(modrinthChangelog)
             type.set(releaseType)
             file.set(universalJar)
         }
