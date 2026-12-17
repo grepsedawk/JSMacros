@@ -38,10 +38,8 @@ if "!ping" in message:
 use jsmacros::prelude::*;
 
 fn main() {
-    let message = Java::root("event")
-        .get("text")
-        .call("getStringStripFormatting", &[]);
-    if message.as_str().unwrap_or("").contains("!ping") {
+    let ev = events::RecvMessage::current();
+    if ev.text().is_some_and(|t| t.get_string_strip_formatting().contains("!ping")) {
         Chat::say("pong");
     }
 }
@@ -131,43 +129,31 @@ event.unregisterOnStop(False, overlay)
   <TabItem label="Rust">
 ```rust
 use jsmacros::prelude::*;
-use std::sync::{Arc, Mutex};
 
 fn main() {
-    let event = Java::root("event");
-    jsmacros::api::JsMacros::assert_event(event.clone(), "Service");
+    let label = Slot::new();
+    let overlay = Hud::create_draw2d();
 
-    let overlay = jsmacros::api::Hud::create_draw2_d();
-    let label: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
-
-    let init_label = Arc::clone(&label);
-    let (on_init, _on_init) = JsMacros::wrap(move |args| {
-        let elem = args[0].call(
-            "addText",
-            &["".into(), 2.into(), 2.into(), 0xFFFFFF.into(), true.into()],
-        );
-        *init_label.lock().unwrap() = Some(elem);
-        Value::Null
+    let init_label = label.clone();
+    overlay.set_on_init(move |d| {
+        init_label.set(d.add_text("", 2, 2, 0xFFFFFF, true));
     });
-    overlay.call("setOnInit", &[on_init]);
-    overlay.call("register", &[]);
+    overlay.register();
 
-    let tick_label = Arc::clone(&label);
-    JsMacros::on("Tick", move |_, _| {
-        let elem = tick_label.lock().unwrap().clone();
-        if let (Some(elem), Some(player)) = (elem, Player::get_player()) {
-            let pos = player.pos();
-            let text = format!(
+    let tick_label = label.clone();
+    JsMacros::on_event::<events::Tick>(move |_, _| {
+        if let (Some(elem), Some(player)) = (tick_label.get(), Player::get_player()) {
+            let pos = player.get_pos();
+            elem.set_text(format!(
                 "{} {} {}",
-                pos.x.floor() as i64,
-                pos.y.floor() as i64,
-                pos.z.floor() as i64
-            );
-            elem.call("setText", &[text.into()]);
+                pos.get_x().floor() as i64,
+                pos.get_y().floor() as i64,
+                pos.get_z().floor() as i64
+            ));
         }
     });
 
-    event.call("unregisterOnStop", &[false.into(), overlay]);
+    events::Service::current().unregister_on_stop(false, &overlay);
     JsMacros::run();
 }
 ```
@@ -231,14 +217,14 @@ use jsmacros::prelude::*;
 fn main() {
     let name = "AutoWalk";
 
-    if GlobalVars::toggle_boolean(name).unwrap_or(false) {
-        jsmacros::api::Chat::actionbar("auto walk on");
-        KeyBind::key("key.keyboard.w", true);
-        while GlobalVars::get_boolean(name).unwrap_or(false) {
-            Client::wait_tick(1);
+    if GlobalVars::toggle_boolean(name) == Some(true) {
+        Chat::actionbar("auto walk on");
+        KeyBind::press_key("key.keyboard.w");
+        while GlobalVars::get_boolean(name) == Some(true) {
+            Client::wait_tick();
         }
-        KeyBind::key("key.keyboard.w", false);
-        jsmacros::api::Chat::actionbar("auto walk off");
+        KeyBind::release_key("key.keyboard.w");
+        Chat::actionbar("auto walk off");
     }
 }
 ```
@@ -280,12 +266,10 @@ if event.change < 0 and event.health <= 6:
 use jsmacros::prelude::*;
 
 fn main() {
-    let event = Java::root("event");
-    let change = event.get("change").as_f64().unwrap_or(0.0);
-    let health = event.get("health").as_f64().unwrap_or(20.0);
-    if change < 0.0 && health <= 6.0 {
-        jsmacros::api::Chat::actionbar(format!("Low health: {health}"));
-        jsmacros::api::Chat::toast("Low health", format!("{health} left"));
+    let ev = events::HealthChange::current();
+    if ev.change() < 0.0 && ev.health() <= 6.0 {
+        Chat::actionbar(format!("Low health: {}", ev.health()));
+        Chat::toast("Low health", format!("{} left", ev.health()));
     }
 }
 ```
@@ -337,17 +321,12 @@ if items.size() > 0:
 use jsmacros::prelude::*;
 
 fn main() {
-    let inv = Java::root("event").get("inventory");
-    let items = inv.call("getItems", &["container".into()]);
-    let count = items.call("size", &[]).as_i32().unwrap_or(0);
-    if count > 0 {
-        let title = inv.call("getContainerTitle", &[]);
-        Chat::log(format!("{}: {count} stacks", title.as_str().unwrap_or("")));
-        for i in 0..count {
-            let item = items.call("get", &[i.into()]);
-            let stack_count = item.call("getCount", &[]).as_i32().unwrap_or(0);
-            let item_id = item.call("getItemId", &[]);
-            Chat::log(format!("{stack_count}x {}", item_id.as_str().unwrap_or("")));
+    let inv = events::ContainerUpdate::current().inventory();
+    let items = inv.get_items_with_map_identifiers("container");
+    if !items.is_empty() {
+        Chat::log(format!("{}: {} stacks", inv.get_container_title(), items.len()));
+        for item in items {
+            Chat::log(format!("{}x {}", item.get_count(), item.get_item_id()));
         }
     }
 }
@@ -387,11 +366,11 @@ if ":shrug:" in event.message:
 use jsmacros::prelude::*;
 
 fn main() {
-    JsMacros::on_joined("SendMessage", |e, _ctx| {
-        let msg = e.get("message");
-        let text = msg.as_str().unwrap_or("");
-        if text.contains(":shrug:") {
-            e.set("message", text.replace(":shrug:", r"¯\_(ツ)_/¯"));
+    JsMacros::on_event_joined::<events::SendMessage>(|ev, _ctx| {
+        if let Some(msg) = ev.message() {
+            if msg.contains(":shrug:") {
+                ev.set_message(msg.replace(":shrug:", r"¯\_(ツ)_/¯"));
+            }
         }
     });
     JsMacros::run();
@@ -441,14 +420,9 @@ fn main() {
     if GlobalVars::get_int("pickups").is_none() {
         GlobalVars::put_int("pickups", 0);
     }
-    let count = jsmacros::api::GlobalVars::increment_and_get_int("pickups")
-        .as_i32()
-        .unwrap_or(1);
-    let item = Java::root("event").get("item").call("getItemId", &[]);
-    jsmacros::api::Chat::actionbar(format!(
-        "{count} pickups, last: {}",
-        item.as_str().unwrap_or("")
-    ));
+    let count = GlobalVars::increment_and_get_int("pickups").unwrap_or(1);
+    let item = events::ItemPickup::current().item().get_item_id();
+    Chat::actionbar(format!("{count} pickups, last: {item}"));
 }
 ```
   </TabItem>

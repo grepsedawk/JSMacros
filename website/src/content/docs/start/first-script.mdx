@@ -59,9 +59,9 @@ fn main() {
         if enabled { "enabled" } else { "disabled" }
     ));
 
-    while GlobalVars::get_boolean(name).unwrap_or(false) {
+    while GlobalVars::get_boolean(name) == Some(true) {
         Chat::log("do stuff here...");
-        Client::wait_tick(20);
+        Client::wait_ticks(20);
     }
 }
 ```
@@ -94,4 +94,4 @@ The Run button at the top right of the list opens the file picker and runs the f
 
 ## Binding to an event instead
 
-Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick`, and so on). The event data is available inside the script as `event` (`Java::root("event")` in Rust). [Events and triggers](/guides/events/) covers which fields each one has. For Rust `.rs` scripts, avoid binding directly to high-frequency events like `Tick`; register a listener in code instead.
+Switch to the Events tab, press `+`, and click the event button on the row to choose from the list (`Key`, `RecvMessage`, `Tick`, and so on). The event data is available inside the script as `event` (typed via `events::*` or dynamic via `event` in Rust). [Events and triggers](/guides/events/) covers which fields each one has. For Rust `.rs` scripts, standalone binaries are cached after the first build, though registering a listener in code is still best for high-frequency events like `Tick`.

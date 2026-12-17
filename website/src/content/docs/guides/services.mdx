@@ -103,39 +103,31 @@ event.unregisterOnStop(False, overlay)
   <TabItem label="Rust">
 ```rust
 use jsmacros::prelude::*;
-use std::sync::{Arc, Mutex};
 
 fn main() {
-    let event = Java::root("event");
-    jsmacros::api::JsMacros::assert_event(event.clone(), "Service");
+    let overlay = Hud::create_draw2d();
+    let tps_text = Slot::new();
 
-    let overlay = jsmacros::api::Hud::create_draw2_d();
-    let tps_text: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
-
-    let init_text = Arc::clone(&tps_text);
-    let (on_init, _on_init) = JsMacros::wrap(move |args| {
-        let d = &args[0];
-        let tps = jsmacros::api::World::get_server_tps();
-        let height = d.call("getHeight", &[]).as_i32().unwrap_or(240);
-        let elem = d.call(
-            "addText",
-            &[tps, 2.into(), (height - 10).into(), 0xFFFFFF.into(), true.into()],
-        );
-        *init_text.lock().unwrap() = Some(elem);
-        Value::Null
+    let init_text = tps_text.clone();
+    overlay.set_on_init(move |d| {
+        init_text.set(d.add_text(
+            World::get_server_tps(),
+            2,
+            d.get_height() - 10,
+            0xFFFFFF,
+            true,
+        ));
     });
-    overlay.call("setOnInit", &[on_init]);
-    overlay.call("register", &[]);
+    overlay.register();
 
-    let tick_text = Arc::clone(&tps_text);
-    JsMacros::on("Tick", move |_, _| {
-        let elem = tick_text.lock().unwrap().clone();
-        if let Some(elem) = elem {
-            elem.call("setText", &[jsmacros::api::World::get_server_tps()]);
+    let tick_text = tps_text.clone();
+    JsMacros::on_event::<events::Tick>(move |_, _| {
+        if let Some(elem) = tick_text.get() {
+            elem.set_text(World::get_server_tps());
         }
     });
 
-    event.call("unregisterOnStop", &[false.into(), overlay]);
+    events::Service::current().unregister_on_stop(false, &overlay);
     JsMacros::run();
 }
 ```
@@ -194,12 +186,11 @@ Chat.log("tps is " + str(services.status("tps")))
 use jsmacros::prelude::*;
 
 fn main() {
-    let services = jsmacros::api::JsMacros::get_service_manager();
-    if !services.call("isRunning", &["tps".into()]).as_bool().unwrap_or(false) {
-        services.call("startService", &["tps".into()]);
+    let services = JsMacros::get_service_manager();
+    if !services.is_running("tps") {
+        services.start_service("tps");
     }
-    let status = services.call("status", &["tps".into()]).call("toString", &[]);
-    Chat::log(format!("tps is {}", status.as_str().unwrap_or("")));
+    Chat::log(format!("tps is {}", services.status("tps")));
 }
 ```
   </TabItem>

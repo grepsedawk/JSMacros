@@ -55,11 +55,9 @@ Chat.log(str(items.size()))
 use jsmacros::prelude::*;
 
 fn main() {
-    let array_list = Java::class("java.util.ArrayList");
-    let list = array_list.new(&[]);
-    list.call("add", &["a".into()]);
-    let size = list.call("size", &[]).as_i32().unwrap_or(0);
-    Chat::log(size.to_string());
+    let list = java!(new("java.util.ArrayList"));
+    java!(list.add("a"));
+    Chat::log(format!("{}", java!(list.size())));
 }
 ```
   </TabItem>
@@ -97,8 +95,7 @@ mc = Minecraft.getInstance()
 use jsmacros::prelude::*;
 
 fn main() {
-    let mc = Java::class("net.minecraft.client.Minecraft").call_static("getInstance", &[]);
-    let _ = mc;
+    let _mc = java!("net.minecraft.client.Minecraft"::getInstance());
 }
 ```
   </TabItem>
@@ -128,9 +125,10 @@ cls = Reflection.getClass("net.minecraft.client.Minecraft")
   </TabItem>
   <TabItem label="Rust">
 ```rust
+use jsmacros::prelude::*;
+
 fn main() {
-    let cls = jsmacros::api::Reflection::get_class("net.minecraft.client.Minecraft");
-    let _ = cls;
+    let _cls = Reflection::get_class("net.minecraft.client.Minecraft");
 }
 ```
   </TabItem>
@@ -170,7 +168,7 @@ JsMacros.on("Tick", JavaWrapper.methodToJava(on_tick))
 use jsmacros::prelude::*;
 
 fn main() {
-    JsMacros::on("Tick", |_event, _ctx| {
+    JsMacros::on_event::<events::Tick>(|_event, _ctx| {
         // runs every tick
     });
     JsMacros::run();

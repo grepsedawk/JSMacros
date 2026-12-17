@@ -42,13 +42,8 @@ while Player.getPlayer().isOnFire():
 use jsmacros::prelude::*;
 
 fn main() {
-    while Java::root("Player")
-        .call("getPlayer", &[])
-        .call("isOnFire", &[])
-        .as_bool()
-        .unwrap_or(false)
-    {
-        Client::wait_tick(1);
+    while Player::get_player().is_some_and(|p| p.is_on_fire()) {
+        Client::wait_tick();
     }
 }
 ```
@@ -59,7 +54,7 @@ Both calls throw if the script is stopped while it waits in JavaScript, Ruby, or
 
 ### One thing at a time (JavaScript and Python)
 
-Graal only lets one thread enter a script's context at a time. The script body and your callbacks take turns, and a turn only changes hands when something waits, such as `Client.waitTick`, `Time.sleep`, or the end of a callback. Two callbacks of the same script never run at the same moment, so you don't need locks around plain variables, while a callback that never returns or waits will starve everything else in that script. By contrast, Rust callbacks run concurrently on worker threads in the child process, so shared state needs synchronization such as `Arc<Mutex<...>>`.
+Graal only lets one thread enter a script's context at a time. The script body and your callbacks take turns, and a turn only changes hands when something waits, such as `Client.waitTick`, `Time.sleep`, or the end of a callback. Two callbacks of the same script never run at the same moment, so you don't need locks around plain variables, while a callback that never returns or waits will starve everything else in that script. By contrast, Rust callbacks run concurrently on worker threads in the child process, so shared state needs synchronization such as `Slot<T>`, `Shared<T>`, or `Arc<Mutex<...>>`.
 
 ## The main thread
 
@@ -96,12 +91,9 @@ Client.runOnMainThread(JavaWrapper.methodToJava(on_main_thread))
 use jsmacros::prelude::*;
 
 fn main() {
-    let (cb, listener) = JsMacros::wrap(|_| {
+    Client::run_on_main_thread_wait(1000, || {
         Chat::log("on the main thread");
-        Value::Null
     });
-    Java::root("Client").call("runOnMainThread", &[cb, true.into(), 1000i64.into()]);
-    listener.off();
 }
 ```
   </TabItem>
@@ -156,7 +148,7 @@ use jsmacros::prelude::*;
 
 fn main() {
     GlobalVars::put_int("kills", 0);
-    jsmacros::api::GlobalVars::increment_and_get_int("kills");
+    GlobalVars::increment_and_get_int("kills");
     let kills = GlobalVars::get_int("kills").unwrap_or(0);
     Chat::log(format!("kills: {kills}"));
 }
