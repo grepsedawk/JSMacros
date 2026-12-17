@@ -58,7 +58,7 @@ See [Minecraft version differences](https://jsmacros.com/start/install/#minecraf
 - **JavaScript** runs on GraalJS and is bundled in the jar.
 - **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) ([GitHub](https://github.com/grepsedawk/jsmacros-ruby)), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
 - **Python** comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) (`v1.0.0`), a companion mod bundling GraalPy 24.0.1 and LLVM (dev builds also appear on [`main`](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml?query=branch%3Amain); submitted to Modrinth, awaiting review). Python 1.0.0 requires JsMacros 2.5.x, Java 25, and Fabric Loader 0.19.3+, and does not need Fabric Language Kotlin.
-- **Rust** comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.1.0`, early stage; artifact downloads are on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml) and Modrinth review is pending). Put the jar in `mods` and keep `rustc` 1.80+ on your Minecraft launcher's `PATH`. It targets JsMacros 2.4+ with the Rust 2021 standard library and needs no Fabric Language Kotlin.
+- **Rust** comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust/releases) (`v0.2.0`), a companion mod with dev builds on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml) (submitted to Modrinth, awaiting review). Put the jar in `mods` and keep `rustc` 1.80+ on your Minecraft launcher's `PATH`. It targets JsMacros 2.5+ with the full typed API, cached builds, `rust-analyzer` support, and optional `Cargo.toml` projects, and needs no Fabric Language Kotlin.
 
 As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Extensions`. Extensions now come from Fabric mods, so if you used the old Python extension jar, delete it and install the Python mod instead.
 
@@ -68,7 +68,7 @@ As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Exten
 
 For JsMacros 2.5.0, run `npm install --save-dev --save-exact jsmacros-types@2.5.0`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://jsmacros.com/languages/editor-setup/#install-from-npm).
 
-You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://jsmacros.com/languages/editor-setup/) page also has development header downloads and Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)).
+You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://jsmacros.com/languages/editor-setup/) page also has development header downloads, Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)), and `rust-analyzer` setup for Rust.
 
 ## Development
 

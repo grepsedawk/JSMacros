@@ -73,18 +73,15 @@ event.unregisterOnStop(False, hud)
 use jsmacros::prelude::*;
 
 fn main() {
-    let hud = jsmacros::api::Hud::create_draw2_d();
-    let (on_init, _on_init) = JsMacros::wrap(|args| {
-        let d = &args[0];
-        d.call("addRect", &[2.into(), 2.into(), 90.into(), 14.into(), 0x000000.into(), 128.into()]);
-        d.call("addText", &["hello".into(), 5.into(), 5.into(), 0xFFFFFF.into(), true.into()]);
-        d.call("addItem", &[2.into(), 18.into(), "minecraft:diamond".into()]);
-        Value::Null
+    let hud = Hud::create_draw2d();
+    hud.set_on_init(|d| {
+        d.add_rect_with_alpha(2, 2, 90, 14, 0x000000, 128);
+        d.add_text("hello", 5, 5, 0xFFFFFF, true);
+        d.add_item(2, 18, "minecraft:diamond");
     });
-    hud.call("setOnInit", &[on_init]);
-    hud.call("register", &[]);
+    hud.register();
 
-    Java::root("event").call("unregisterOnStop", &[false.into(), hud]);
+    events::Service::current().unregister_on_stop(false, &hud);
     JsMacros::run();
 }
 ```
@@ -169,42 +166,31 @@ event.unregisterOnStop(True, hud)
   <TabItem label="Rust">
 ```rust
 use jsmacros::prelude::*;
-use std::sync::{Arc, Mutex};
 
 fn main() {
-    let hud = jsmacros::api::Hud::create_draw2_d();
-    let label: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
+    let hud = Hud::create_draw2d();
+    let label = Slot::new();
 
-    let init_label = Arc::clone(&label);
-    let (on_init, _on_init) = JsMacros::wrap(move |args| {
-        let d = &args[0];
-        let height = d.call("getHeight", &[]).as_i32().unwrap_or(240);
-        let elem = d.call(
-            "addText",
-            &["".into(), 4.into(), (height - 12).into(), 0xFFFFFF.into(), true.into()],
-        );
-        *init_label.lock().unwrap() = Some(elem);
-        Value::Null
+    let init_label = label.clone();
+    hud.set_on_init(move |d| {
+        init_label.set(d.add_text("", 4, d.get_height() - 12, 0xFFFFFF, true));
     });
-    hud.call("setOnInit", &[on_init]);
-    hud.call("register", &[]);
+    hud.register();
 
-    let tick_label = Arc::clone(&label);
-    JsMacros::on("Tick", move |_, _| {
-        let elem = tick_label.lock().unwrap().clone();
-        if let (Some(elem), Some(p)) = (elem, Player::get_player()) {
-            let pos = p.pos();
-            let text = format!(
+    let tick_label = label.clone();
+    JsMacros::on_event::<events::Tick>(move |_, _| {
+        if let (Some(elem), Some(p)) = (tick_label.get(), Player::get_player()) {
+            let pos = p.get_pos();
+            elem.set_text(format!(
                 "{} {} {}",
-                pos.x.floor() as i64,
-                pos.y.floor() as i64,
-                pos.z.floor() as i64
-            );
-            elem.call("setText", &[text.into()]);
+                pos.get_x().floor() as i64,
+                pos.get_y().floor() as i64,
+                pos.get_z().floor() as i64
+            ));
         }
     });
 
-    Java::root("event").call("unregisterOnStop", &[true.into(), hud]);
+    events::Service::current().unregister_on_stop(true, &hud);
     JsMacros::run();
 }
 ```
@@ -252,12 +238,12 @@ hud.textBuilder("Low health") \
   </TabItem>
   <TabItem label="Rust">
 ```rust
-hud.call("textBuilder", &["Low health".into()])
-    .call("pos", &[10.into(), 30.into()])
-    .call("color", &[255.into(), 64.into(), 64.into()])
-    .call("shadow", &[true.into()])
-    .call("scale", &[1.5.into()])
-    .call("buildAndAdd", &[]);
+hud.text_builder_with_text("Low health")
+    .pos(10, 30)
+    .color_with_g_b(255, 64, 64)
+    .shadow(true)
+    .scale(1.5)
+    .build_and_add();
 ```
   </TabItem>
 </Tabs>
@@ -330,36 +316,22 @@ event.unregisterOnStop(False, d3d)
 use jsmacros::prelude::*;
 
 fn main() {
-    let d3d = jsmacros::api::Hud::create_draw3_d();
-    let p = Java::root("Player").call("getPlayer", &[]);
-    let pos = p.call("getBlockPos", &[]);
-    let x = pos.call("getX", &[]).as_i32().unwrap_or(0) as f64;
-    let y = pos.call("getY", &[]).as_i32().unwrap_or(0) as f64;
-    let z = pos.call("getZ", &[]).as_i32().unwrap_or(0) as f64;
+    let d3d = Hud::create_draw3d();
+    let pos = Player::get_player().unwrap().get_block_pos();
+    let (x, y, z) = (pos.get_x() as f64, pos.get_y() as f64, pos.get_z() as f64);
 
-    d3d.call(
-        "addBox",
-        &[
-            x.into(),
-            (y - 1.0).into(),
-            z.into(),
-            (x + 1.0).into(),
-            y.into(),
-            (z + 1.0).into(),
-            0x00FF00.into(),
-            0x00FF00.into(),
-            false.into(),
-        ],
+    d3d.add_box_with_x1_y1_z1_x2_y2_z2_color_fill_color_fill(
+        x, y - 1.0, z, x + 1.0, y, z + 1.0, 0x00FF00, 0x00FF00, false,
     );
 
-    let zombies = Java::root("World").call("getEntities", &["minecraft:zombie".into()]);
-    if zombies.call("size", &[]).as_i32().unwrap_or(0) > 0 {
-        let first = zombies.call("get", &[0.into()]);
-        d3d.call("addEntityTraceLine", &[first, 0xFF0000.into()]);
+    if let Some(zombies) = World::get_entities_with_types("minecraft:zombie") {
+        if let Some(first) = zombies.first() {
+            d3d.add_entity_trace_line(first, 0xFF0000);
+        }
     }
 
-    d3d.call("register", &[]);
-    Java::root("event").call("unregisterOnStop", &[false.into(), d3d]);
+    d3d.register();
+    events::Service::current().unregister_on_stop(false, &d3d);
 }
 ```
   </TabItem>
@@ -394,10 +366,10 @@ d3d.traceLineBuilder() \
   </TabItem>
   <TabItem label="Rust">
 ```rust
-d3d.call("traceLineBuilder", &[])
-    .call("pos", &[100.into(), 64.into(), 100.into()])
-    .call("color", &[255.into(), 255.into(), 0.into()])
-    .call("buildAndAdd", &[]);
+d3d.trace_line_builder()
+    .pos_with_x_y_z(100, 64, 100)
+    .color_with_g_b(255, 255, 0)
+    .build_and_add();
 ```
   </TabItem>
 </Tabs>
@@ -464,21 +436,23 @@ d3d.register()
   </TabItem>
   <TabItem label="Rust">
 ```rust
+use jsmacros::prelude::*;
+
 fn main() {
-    let d3d = jsmacros::api::Hud::create_draw3_d();
+    let d3d = Hud::create_draw3d();
 
     let sign = d3d
-        .call("surfaceBuilder", &[])
-        .call("pos", &[100.0.into(), 66.0.into(), 100.0.into()])
-        .call("size", &[2.0.into(), 1.0.into()])
-        .call("minSubdivisions", &[100.into()])
-        .call("rotateToPlayer", &[true.into()])
-        .call("buildAndAdd", &[]);
+        .surface_builder()
+        .pos_with_x_y_z(100.0, 66.0, 100.0)
+        .size(2.0, 1.0)
+        .min_subdivisions(100)
+        .rotate_to_player(true)
+        .build_and_add();
 
-    sign.call("addRect", &[0.into(), 0.into(), 200.into(), 100.into(), 0x202020.into(), 200.into()]);
-    sign.call("addText", &["Base".into(), 10.into(), 10.into(), 0xFFFFFF.into(), true.into()]);
+    sign.add_rect_with_alpha(0, 0, 200, 100, 0x202020, 200);
+    sign.add_text("Base", 10, 10, 0xFFFFFF, true);
 
-    d3d.call("register", &[]);
+    d3d.register();
 }
 ```
   </TabItem>

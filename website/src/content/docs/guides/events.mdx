@@ -11,7 +11,7 @@ The game fires an event for most things that happen to you: a chat message arriv
 
 Open the hub, go to the Events tab, and press `+` to add a row. Click the trigger button to pick an event, pick a script file, and press Enabled. From then on the script runs every time that event fires. The [hub page](/start/hub/) covers the rows in detail.
 
-Inside the script, a global called `event` (`Java::root("event")` in Rust) holds the event object, so its fields are right there. A script bound to `RecvMessage` can read the message like so:
+Inside the script, a global called `event` (`events::RecvMessage::current()` for typed access or `event` for dynamic access in Rust) holds the event object, so its fields are right there. A script bound to `RecvMessage` can read the message like so:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -34,10 +34,10 @@ Chat.log("got: " + event.text.getStringStripFormatting())
 use jsmacros::prelude::*;
 
 fn main() {
-    let text = Java::root("event")
-        .get("text")
-        .call("getStringStripFormatting", &[]);
-    Chat::log(format!("got: {}", text.as_str().unwrap_or("")));
+    let ev = events::RecvMessage::current();
+    if let Some(text) = ev.text() {
+        Chat::log(format!("got: {}", text.get_string_strip_formatting()));
+    }
 }
 ```
   </TabItem>
@@ -78,9 +78,10 @@ listener = JsMacros.on("RecvMessage", JavaWrapper.methodToJava(on_message))
 use jsmacros::prelude::*;
 
 fn main() {
-    let _listener = JsMacros::on("RecvMessage", |e, _ctx| {
-        let text = e.get("text").call("getStringStripFormatting", &[]);
-        Chat::log(format!("got: {}", text.as_str().unwrap_or("")));
+    let _listener = JsMacros::on_event::<events::RecvMessage>(|e, _ctx| {
+        if let Some(text) = e.text() {
+            Chat::log(format!("got: {}", text.get_string_strip_formatting()));
+        }
     });
     JsMacros::run();
 }
@@ -151,24 +152,13 @@ Chat.log("reply: " + result.event.text.getStringStripFormatting())
 use jsmacros::prelude::*;
 
 fn main() {
-    let (filter, _filter) = JsMacros::wrap(|args| {
-        let text = args[0].get("text").call("getStringStripFormatting", &[]);
-        Value::Bool(text.as_str().unwrap_or("").contains("players online"))
-    });
-    let (send_list, _send_list) = JsMacros::wrap(|_| {
-        Chat::say("/list");
-        Value::Null
-    });
-
-    let result = Java::root("JsMacros").call(
-        "waitForEvent",
-        &["RecvMessage".into(), filter, send_list],
+    let (ev, _ctx) = JsMacros::wait_for_matching::<events::RecvMessage>(
+        |e| e.text().is_some_and(|t| t.get_string_strip_formatting().contains("players online")),
+        || Chat::say("/list"),
     );
-    let reply = result
-        .get("event")
-        .get("text")
-        .call("getStringStripFormatting", &[]);
-    Chat::log(format!("reply: {}", reply.as_str().unwrap_or("")));
+    if let Some(text) = ev.text() {
+        Chat::log(format!("reply: {}", text.get_string_strip_formatting()));
+    }
 }
 ```
   </TabItem>
@@ -213,15 +203,10 @@ JsMacros.on("BlockUpdate", filter, JavaWrapper.methodToJava(on_block_update))
 use jsmacros::prelude::*;
 
 fn main() {
-    let filter = jsmacros::api::JsMacros::create_event_filterer("BlockUpdate");
-    filter.call("setBlockId", &["minecraft:diamond_ore".into()]);
-
-    let (on_block_update, _listener) = JsMacros::wrap(|args| {
-        let pos = args[0].get("block").call("getBlockPos", &[]);
-        Chat::log(format!("ore at {}", pos.call("toString", &[]).as_str().unwrap_or("")));
-        Value::Null
+    let filter = events::BlockUpdate::filterer().set_block_id("minecraft:diamond_ore");
+    JsMacros::on_filtered::<events::BlockUpdate>(&filter, false, |e, _ctx| {
+        Chat::log(format!("ore at {}", e.block().get_block_pos()));
     });
-    Java::root("JsMacros").call("on", &["BlockUpdate".into(), filter, on_block_update]);
     JsMacros::run();
 }
 ```
@@ -238,7 +223,7 @@ By default a listener runs on its own thread and the game carries on without it.
 
 A **joined** listener flips that. The code that fires the event waits until your callback finishes (or releases the lock itself) before it moves on. That is the only way to change what happens next: edit `event.message` on `SendMessage` so the new text is sent, or call `event.cancel()` to stop the chat message, key press, or sound altogether. A non-joined listener runs too late for either to matter.
 
-Of the built-in events, only the cancellable ones can be joined (marked in the table below), and the rest ignore the joined setting. Custom events carry their own `joinable` flag. In the hub the joined button is greyed out for events that cannot be joined, and in code `JsMacros.on(event, true, callback)` (`JsMacros::on_joined` in Rust) is the same as the button:
+Of the built-in events, only the cancellable ones can be joined (marked in the table below), and the rest ignore the joined setting. Custom events carry their own `joinable` flag. In the hub the joined button is greyed out for events that cannot be joined, and in code `JsMacros.on(event, true, callback)` (`JsMacros::on_event_joined` in Rust) is the same as the button:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -274,11 +259,11 @@ JsMacros.on("SendMessage", True, JavaWrapper.methodToJava(on_send_message))
 use jsmacros::prelude::*;
 
 fn main() {
-    JsMacros::on_joined("SendMessage", |e, _ctx| {
-        let msg = e.get("message");
-        let text = msg.as_str().unwrap_or("");
-        if text.contains(":shrug:") {
-            e.set("message", text.replace(":shrug:", r"¯\_(ツ)_/¯"));
+    JsMacros::on_event_joined::<events::SendMessage>(|e, _ctx| {
+        if let Some(msg) = e.message() {
+            if msg.contains(":shrug:") {
+                e.set_message(msg.replace(":shrug:", r"¯\_(ツ)_/¯"));
+            }
         }
     });
     JsMacros::run();
@@ -326,11 +311,13 @@ custom.trigger()
   </TabItem>
   <TabItem label="Rust">
 ```rust
+use jsmacros::prelude::*;
+
 fn main() {
-    let custom = jsmacros::api::JsMacros::create_custom_event("MyEvent");
-    custom.call("registerEvent", &[]);
-    custom.call("putString", &["who".into(), "me".into()]);
-    custom.call("trigger", &[]);
+    let custom = JsMacros::create_custom_event("MyEvent");
+    custom.register_event();
+    custom.put_string("who", "me");
+    custom.trigger();
 }
 ```
   </TabItem>

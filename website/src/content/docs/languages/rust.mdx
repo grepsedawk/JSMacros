@@ -1,15 +1,11 @@
 ---
 title: Rust Minecraft macros
-description: "Write Minecraft macros as .rs files with the early-stage jsmacros-rust mod. It compiles each script with your local rustc and runs it as a native process."
+description: "Write Minecraft macros in Rust with jsmacros-rust. Uses the full typed JsMacros API, typed events, closures, and java! with cached builds and IDE support."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Early stage">
-JsMacros Rust is `0.1.0` and compiles each trigger on demand with your local `rustc`. There is no published GitHub Release yet (a `0.1.0` Modrinth listing is submitted and pending review), so expect rough edges.
-</Aside>
-
-Rust support comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust), an MIT-licensed Fabric companion mod that registers `.rs` files through the `jsmacros` entrypoint (see [extensions](/reference/extensions/)). Instead of embedding an interpreter in the JVM, it compiles the bundled `jsmacros` crate plus your script using `rustc` and runs the binary as a child process over stdio RPC.
+Rust support comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.2.0`, MIT), a companion Fabric mod that registers `.rs` files through JsMacros's `jsmacros` extension entrypoint (see [extensions](/reference/extensions/)). The mod compiles the bundled `jsmacros` crate plus your script using `rustc` (or `cargo build` when a `Cargo.toml` is present) and runs the native binary over a stdio bridge.
 
 <Aside type="caution" title="Only run scripts you trust">
 Every `.rs` trigger compiles and executes a native binary with your OS account's full permissions, outside the JVM.
@@ -19,31 +15,32 @@ Every `.rs` trigger compiles and executes a native binary with your OS account's
 
 JsMacros Rust requires:
 
-- [JsMacros 26+](https://modrinth.com/mod/jsmacros-reloaded) `2.4.0` or newer.
-- A [Rust](https://rustup.rs/) toolchain with `rustc` `1.80` or newer on the Minecraft launcher's `PATH` (needed for `LazyLock` and `split_at_checked` in the bundled bindings).
+- [JsMacros 26+](https://modrinth.com/mod/jsmacros-reloaded) `2.5.0` or newer.
+- A [Rust](https://rustup.rs/) toolchain with `rustc` `1.80` or newer on the Minecraft launcher's `PATH`. Keep `cargo` on `PATH` too if you want Cargo package projects.
 
 It does not require Fabric Language Kotlin.
 
-1. Sign in to GitHub and open the latest successful run on the [Build and publish JsMacros Rust](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml) workflow (runs on pull requests and manual workflow dispatches).
-2. Download the `jsmacros-rust` artifact, unzip it, and place the jar in `mods/` next to JsMacros.
-3. Launch Minecraft so the launcher sees `rustc` on `PATH` (for Prism Launcher, MultiMC, or desktop launchers started from a GUI session, check that your shell profile updates the desktop environment `PATH` or add Cargo's `bin` directory).
+1. Download `jsmacros-rust-0.2.0.jar` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-rust/releases) and drop it into `mods/` next to JsMacros (a `jsmacros-rust` Modrinth listing is submitted and awaiting review, and dev builds are on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml)).
+2. Launch Minecraft so the launcher sees `rustc` on `PATH`. On Prism Launcher, MultiMC, or desktop launchers started outside a terminal, verify that your shell profile updates the desktop environment `PATH` or add Cargo's `bin` directory explicitly.
 
-## Scripts
+At startup, the mod extracts the `jsmacros` crate to `config/jsMacros/rust/jsmacros`, writes `config/jsMacros/Macros/rust-project.json` for `rust-analyzer`, and warms up the compiled `libjsmacros.rlib` cache in the background.
 
-Put `.rs` files in `config/jsMacros/Macros/` and bind them in the [macro hub](/start/hub/) like any other script. Standard output lines printed with `println!` are forwarded straight to local chat alongside `Chat::log`.
+## Scripts and build caching
+
+Save `.rs` files in `config/jsMacros/Macros/` and bind them in the [macro hub](/start/hub/) like any other script. Lines written with `println!` go straight to local chat alongside `Chat::log`.
 
 ```rust
 use jsmacros::prelude::*;
 
 fn main() {
     if let Some(player) = Player::get_player() {
-        let pos = player.pos();
+        let pos = player.get_pos();
         Chat::log(format!(
             "{} at {:.1}, {:.1}, {:.1}",
-            player.name(),
-            pos.x,
-            pos.y,
-            pos.z
+            player.get_name().get_string(),
+            pos.get_x(),
+            pos.get_y(),
+            pos.get_z()
         ));
     } else {
         Chat::log("Join a world first.");
@@ -51,38 +48,90 @@ fn main() {
 }
 ```
 
-File scripts run with the `.rs` file's parent folder as their working directory, so relative `std::fs` paths match `FS.open(...)`.
+File scripts run with the `.rs` file's parent folder as their working directory, so relative `std::fs` paths match `FS::open(...)`.
 
-## Listeners and callbacks
+Compiled standalone `.rs` binaries are cached under `config/jsMacros/rust/cache/bins/` keyed by the Rust toolchain, `jsmacros` SDK version, script contents, and any sibling files reported by `rustc` (such as `include_str!` or `mod helper;` modules). The first run compiles the script, and repeat runs reuse the cached binary right away.
 
-Do not bind a `.rs` file directly to high-frequency events like `Tick`, or to **joined** events (where the 500 ms joined-lock watchdog will interrupt compilation before `rustc` finishes). Each direct trigger compiles the script from scratch before running it. Register listeners inside one script or [service](/guides/services/) instead, and call `JsMacros::run()` at the end of `main` to keep the process alive while handlers are active:
+## Typed JsMacros API
+
+`use jsmacros::prelude::*;` imports the full generated API:
+
+- **Every `@Library` singleton**: `Chat`, `Client`, `FS`, `GlobalVars`, `Hud`, `JavaUtils`, `JsMacros`, `KeyBind`, `Player`, `PositionCommon`, `Reflection`, `Request`, `Time`, `Utils`, and `World`.
+- **Helper structs and `Deref` inheritance**: Wrappers such as `ClientPlayerEntityHelper`, `Draw2D`, `FileHandler`, and `Pos3D` expose camelCase Java methods as snake_case Rust methods and `Deref` up their Java class hierarchy (`ClientPlayerEntityHelper` derefs to `PlayerEntityHelper`, `LivingEntityHelper`, and `EntityHelper`).
+- **Rust-native types**: `@Nullable` methods return `Option<T>` (`Player::get_player()`), checked Java exceptions expose matching `try_<method>()` variants returning `Result<T, String>`, Java lists and maps convert to `Vec<T>` and `HashMap<K, V>`, byte arrays convert to `Vec<u8>`, and vararg methods accept `()`, a single item, tuples, slices, or `Vec`.
+- **Direct closures**: Methods taking a Java `MethodWrapper` accept plain Rust closures directly with full parameter inference (`overlay.set_on_init(|d| { ... })`).
+
+Overloads beyond the primary method keep descriptive suffixes such as `Client::wait_ticks(20)` or `TextBuilder::with_color_with_g_b(255, 64, 64)`.
+
+## Events and listeners
+
+Avoid binding a standalone `.rs` file directly to **joined** events on its first cold compile, where compilation time can exceed the 500 ms joined-lock watchdog. Register listeners inside a script or [service](/guides/services/) instead, and call `JsMacros::run()` at the end of `main` so the binary stays open while handlers remain registered:
 
 ```rust
 use jsmacros::prelude::*;
 
 fn main() {
-    JsMacros::once("Tick", |_, _| Chat::log("Hello from Rust!"));
+    JsMacros::once_event::<events::Tick>(|_, _| Chat::log("Hello from Rust!"));
     JsMacros::run();
 }
 ```
 
-The main listener functions on `jsmacros::JsMacros` (also re-exported in `jsmacros::prelude::*`) are:
+Use the typed event structs under `events::*` directly in triggers and listeners:
 
-- `JsMacros::on(event, |event, context| ...)` and `JsMacros::once(event, ...)`
-- `JsMacros::on_joined(event, |event, context| ...)` and `JsMacros::once_joined(event, ...)`
-- `listener.off()` or `JsMacros::off(listener)` to unregister a listener early
-- `JsMacros::wrap(|args| { ... Value::Null })`, returning `(Value, Listener)` as a Java `MethodWrapper` for APIs such as `Draw2D.setOnInit` or `Client.runOnMainThread`
+- `events::RecvMessage::current()` reads the triggering event inside an event-bound macro (`Event::name()` returns the event name).
+- `JsMacros::on_event::<events::Tick>(|ev, ctx| ...)` and `once_event` register non-joined typed listeners.
+- `JsMacros::on_event_joined::<events::SendMessage>(|ev, ctx| ...)` and `once_event_joined` run joined to the firing thread so edits and `ev.cancel()` take effect.
+- `JsMacros::on_filtered::<events::BlockUpdate>(&filter, false, |ev, ctx| ...)` attaches an `EventFilterer` on the Java side before invoking Rust.
+- `JsMacros::wait_for::<events::RecvMessage>()` and `JsMacros::wait_for_matching::<events::RecvMessage>(|ev| ..., || ...)` block until a matching event arrives.
+- Call `listener.off()` to unregister a listener early. Dynamic `JsMacros::on("EventName", |raw, ctx| ...)` and `JsMacros::wrap(|args| ...)` stay available for custom or untyped events.
 
-Every closure passed to `on`, `once`, or `wrap` must be `Send + Sync + 'static`, because callbacks run on worker threads in the Rust binary. Use `Arc<Mutex<...>>` when sharing mutable state between callbacks or with `main`, and always clone any `Value` out and drop the lock before making RPC calls (`setText` in particular waits on the Minecraft main thread, while window resize runs `on_init` on that thread).
+## Sharing state across callbacks
 
-## Using the full JsMacros and Java API
+Rust callbacks run concurrently on worker threads inside the script process and must satisfy `Send + Sync + 'static`. Two helpers in the prelude handle callback state cleanly:
 
-`use jsmacros::prelude::*;` imports the ergonomic wrappers (`Chat`, `Client`, `Player`, `World`, `GlobalVars`, `KeyBind`, `Event`, `JsMacros`, `Listener`, `Java`, and `Value`). `jsmacros::api` is a separate module in the `jsmacros` crate:
+- `Slot<T>`: Shared `Arc<Mutex<Option<T>>>` wrapper with `.set(v)`, `.get()`, `.take()`, `.clear()`, and `.is_some()` for handles filled during `set_on_init` or a delayed callback.
+- `Shared<T>`: Shared `Arc<Mutex<T>>` wrapper with `.get()`, `.set(v)`, and `.update(|v| ...)` for counters and buffers.
 
-- **Typed prelude helpers**: Methods on `Chat`, `Client`, `Player`, `World`, `GlobalVars`, and `KeyBind` handle conversion directly (`Player::get_player() -> Option<LocalPlayer>`, `GlobalVars::get_int(...) -> Option<i32>`).
-- **Generated `jsmacros::api` module**: Generates snake_case wrappers for every Java `@Library` class built into JsMacros (for example `jsmacros::api::Hud::create_draw2_d()`, `jsmacros::api::FS::open("notes.txt")`, or `jsmacros::api::JsMacros::get_service_manager()`). Generated functions take `impl Into<Value>`, so pass `&str`, numbers, and `bool` directly instead of calling `.into()` (calling `.into()` directly leaves type inference unconstrained; only `&[Value]` slices for `Value::call` need `.into()`). When a Java method has multiple overloads, only the first sorted overload gets the short name and others receive a `_with_<types>` suffix. Note that `prelude::JsMacros` and `api::JsMacros` share a short name if imported together, so qualify `jsmacros::api::JsMacros::...` when calling generated library methods such as `create_custom_event`.
-- **Dynamic `Java` and `Value` calls**: Use `Java::root("event")` (also `"context"`, `"file"`, or any library name such as `"Player"`), `Java::class("net.minecraft.client.Minecraft")`, `.call("javaCamelCaseMethod", &[...])`, `.call_static(...)`, `.new(&[...])`, `.get("field")`, `.set("field", value)`, and typed accessors (`.as_bool()`, `.as_i32()`, `.as_i64()`, `.as_f64()`, `.as_str()`, `.is_null()`). Calling through `Java::root("Library").call(...)` also lets Java overload resolution pick the right signature automatically without `_with_...` suffixes.
+Because `Slot::get()` and `Shared::get()` clone the value and drop the mutex guard before returning, calling methods on that handle never holds a Rust lock across an RPC call to Minecraft.
 
-## Compiler limits
+## Calling raw Java and Minecraft classes
 
-Each build compiles with `rustc --edition=2021` against the Rust standard library and the bundled `jsmacros` crate. External crates from crates.io or a `Cargo.toml` workspace are not resolved. Stopping a running script or service in the hub kills the compiled process forcibly (Rust `Drop` destructors do not run), while releasing its Java handles, listeners, and temporary directory on the Java side.
+When a method returns an unmapped Minecraft type (`get_raw()` or `Value`) or needs dynamic access outside the typed JsMacros wrappers, you have two escape hatches:
+
+- **`java!` and `try_java!`**: Chain field reads, field assignments, static calls, constructors, and array or map indexing cleanly without `.into()` boilerplate:
+
+```rust
+use jsmacros::prelude::*;
+
+fn main() {
+    let list = java!(new("java.util.ArrayList"));
+    java!(list.add("hello"));
+    Chat::log(format!("first = {}", java!(list[0])));
+
+    if let Ok(gamma) = try_java!("net.minecraft.client.Minecraft"::getInstance().options.gamma()) {
+        Chat::log(format!("options gamma node: {gamma}"));
+    }
+}
+```
+
+- **Tuple `.call` / `.try_call`**: `Value::call`, `Value::call_static`, and `Value::new` accept tuples up to 12 arguments without `.into()` (`obj.call("addText", ("hi", 2, 2, 0xFFFFFF, true))` or `("onlyOne",)`). `jlist!(...)` and `jmap!(k => v)` build Java lists and maps cleanly too.
+
+The typed helpers still cover all `@Library` and `@Event` types; [editor setup](/languages/editor-setup/#rust) shows how to get full autocomplete for them.
+
+## Multi-file scripts and Cargo projects
+
+Standalone `.rs` files support local `mod helper;` files and `include_str!` / `include_bytes!` relative to the script, with automatic rebuilds when any dependency changes.
+
+If you need external crates such as `serde` or want a multi-binary workspace, put a `Cargo.toml` in a subfolder under `config/jsMacros/Macros/` (pointing `jsmacros` at the auto-synced crate under `config/jsMacros/rust/jsmacros`):
+
+```toml
+[package]
+name = "my_macros"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+jsmacros = { path = "../../rust/jsmacros" }
+```
+
+When you trigger a file inside that folder (`src/main.rs` or `src/bin/name.rs`), `jsmacros-rust` automatically runs `cargo build` and executes the resulting binary with the Cargo project root as its working directory. Stopping a running script or service in the hub kills the process forcibly and cleans up its Java handles and listeners on the Java side.

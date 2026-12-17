@@ -1,6 +1,6 @@
 ---
 title: Editor setup and autocomplete
-description: Install jsmacros-types for JavaScript and TypeScript autocomplete in VS Code, JetBrains editors, or Neovim. Download Python stubs for the same API.
+description: Install jsmacros-types for JavaScript and TypeScript autocomplete, Python stubs, or Rust rust-analyzer support in VS Code, JetBrains editors, and Neovim.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
@@ -167,7 +167,12 @@ if TYPE_CHECKING:
 
 To generate the TypeScript headers yourself, see [building from source](/project/building/#generating-the-api-docs). The Python stub generator lives in the `jsmacros-python` repo.
 
-## Ruby and Rust
+## Rust
 
-- **Ruby** uses the Java API in snake_case without standalone type headers. Check the [API reference](/api/) and [Ruby scripting](/languages/ruby/) for naming rules.
-- **Rust** compiles scripts against the `jsmacros` crate bundled inside the mod jar (`rustc --edition=2021`), and does not currently publish a standalone Cargo crate or generated stubs for `rust-analyzer`. Open a plain `.rs` editor and use [Rust scripting](/languages/rust/#using-the-full-jsmacros-and-java-api) together with the [API reference](/api/) for generated `jsmacros::api` signatures.
+When Minecraft launches (or before running any `.rs` macro), `jsmacros-rust` extracts the bundled `jsmacros` crate to `config/jsMacros/rust/jsmacros` and generates `config/jsMacros/Macros/rust-project.json` indexing every standalone `.rs` script in `config/jsMacros/Macros/`. Open the `Macros/` folder in VS Code (with the `rust-analyzer` extension), RustRover, Zed, or Neovim (`rust_analyzer` LSP) and autocomplete works out of the box for all typed libraries, `events::*` structs, and helper methods.
+
+Subfolders that have their own `Cargo.toml` are skipped from `rust-project.json` so your editor attaches to that crate's `Cargo.toml` instead. In VS Code with a Cargo subfolder alongside standalone scripts, add the Cargo manifest path to `rust-analyzer.linkedProjects` if you open the root `Macros/` folder.
+
+## Ruby
+
+**Ruby** uses the Java API in snake_case without standalone type headers. Check the [API reference](/api/) and [Ruby scripting](/languages/ruby/) for naming rules.

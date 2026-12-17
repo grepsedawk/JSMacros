@@ -65,13 +65,11 @@ else:
 use jsmacros::prelude::*;
 
 fn main() {
-    let event = Java::root("event");
-    let key = event.get("key");
-    let key = key.as_str().unwrap_or("");
-    if event.get("action").as_i32() == Some(1) {
-        Chat::log(format!("down: {key}"));
+    let ev = events::Key::current();
+    if ev.action() == 1 {
+        Chat::log(format!("down: {}", ev.key()));
     } else {
-        Chat::log(format!("up: {key}"));
+        Chat::log(format!("up: {}", ev.key()));
     }
 }
 ```
@@ -118,10 +116,8 @@ JsMacros.on("Key", JavaWrapper.methodToJava(on_key))
 use jsmacros::prelude::*;
 
 fn main() {
-    JsMacros::on("Key", |e, _ctx| {
-        if e.get("action").as_i32() == Some(1)
-            && e.get("key").as_str() == Some("key.keyboard.j")
-        {
+    JsMacros::on_event::<events::Key>(|e, _ctx| {
+        if e.action() == 1 && e.key() == "key.keyboard.j" {
             Chat::log("j was pressed");
         }
     });
@@ -177,7 +173,7 @@ use jsmacros::prelude::*;
 
 fn main() {
     KeyBind::key_bind("key.forward", true);
-    Client::wait_tick(40);
+    Client::wait_ticks(40);
     KeyBind::key_bind("key.forward", false);
 }
 ```
@@ -214,11 +210,7 @@ if KeyBind.getPressedKeys().contains("key.keyboard.left.shift"):
 use jsmacros::prelude::*;
 
 fn main() {
-    let held = jsmacros::api::KeyBind::get_pressed_keys()
-        .call("contains", &["key.keyboard.left.shift".into()])
-        .as_bool()
-        .unwrap_or(false);
-    if held {
+    if KeyBind::get_pressed_keys().iter().any(|k| k == "key.keyboard.left.shift") {
         Chat::log("shift is held");
     }
 }
@@ -266,21 +258,14 @@ for _ in range(10):
 use jsmacros::prelude::*;
 
 fn main() {
-    let yaw = Java::root("Player").call("getPlayer", &[]).call("getYaw", &[]);
-    for _ in 0..10 {
-        let input = Java::root("Player").call(
-            "createPlayerInput",
-            &[
-                1.0.into(),
-                0.0.into(),
-                yaw.clone(),
-                0.0.into(),
-                true.into(),
-                false.into(),
-                false.into(),
-            ],
-        );
-        Java::root("Player").call("addInput", &[input]);
+    if let Some(player) = Player::get_player() {
+        let yaw = player.get_yaw();
+        for _ in 0..10 {
+            let input = Player::create_player_input_with_movement_forward_movement_sideways_yaw_pitch_jumping_sneaking_sprinting(
+                1.0, 0.0, yaw, 0.0, true, false, false,
+            );
+            Player::add_input(input);
+        }
     }
 }
 ```

@@ -52,14 +52,13 @@ Chat.log(f"this script has run {count} times")
 use jsmacros::prelude::*;
 
 fn main() {
-    let file = jsmacros::api::FS::open("count.txt");
+    let save = FS::open("count.txt");
     let mut count = 0i32;
-    if jsmacros::api::FS::exists("count.txt").as_bool().unwrap_or(false) {
-        let raw = file.call("read", &[]);
-        count = raw.as_str().unwrap_or("0").trim().parse().unwrap_or(0);
+    if FS::exists("count.txt") {
+        count = save.read().trim().parse().unwrap_or(0);
     }
     count += 1;
-    file.call("write", &[count.to_string().into()]);
+    save.write_with_s(count.to_string());
     Chat::log(format!("this script has run {count} times"));
 }
 ```
@@ -79,7 +78,7 @@ The rest of the FS library handles the filesystem around the file:
 
 ### JSON
 
-JavaScript has JSON built in, and Python uses its standard-library `json` module. In Ruby, load the bundled `json` library with `require 'json'`. Rust scripts compile with `rustc` and the standard library only (no Cargo crates like `serde_json`), so storing simple values with `FS` or `std::fs` is easiest without extra dependencies:
+JavaScript has JSON built in, and Python uses its standard-library `json` module. In Ruby, load the bundled `json` library with `require 'json'`. Standalone Rust `.rs` scripts compile with `rustc` and the standard library only (add a `Cargo.toml` subfolder if you want `serde_json`), so storing simple values with `FS` or `std::fs` is easiest without extra dependencies:
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -112,22 +111,16 @@ save.write(json.dumps(settings, indent=2))
   </TabItem>
   <TabItem label="Rust">
 ```rust
+use jsmacros::prelude::*;
+
 fn main() {
-    let save = jsmacros::api::FS::open("settings.txt");
-    let runs: i32 = if jsmacros::api::FS::exists("settings.txt")
-        .as_bool()
-        .unwrap_or(false)
-    {
-        save.call("read", &[])
-            .as_str()
-            .unwrap_or("0")
-            .trim()
-            .parse()
-            .unwrap_or(0)
+    let save = FS::open("settings.txt");
+    let runs: i32 = if FS::exists("settings.txt") {
+        save.read().trim().parse().unwrap_or(0)
     } else {
         0
     } + 1;
-    save.call("write", &[runs.to_string().into()]);
+    save.write_with_s(runs.to_string());
 }
 ```
   </TabItem>
@@ -135,7 +128,7 @@ fn main() {
 
 ## HTTP
 
-`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode`, and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail (or use `try_call` in Rust):
+`Request.get(url)` and `Request.post(url, data)` send a request and return a [Response](/api/xyz/wagyourtail/jsmacros/core/library/impl/classes/HTTPRequest.Response/), with `text()`, `byteArray()`, `responseCode`, and `headers`. Both take an optional headers object as a last argument. The call blocks until the response is back, so a slow server stalls that script. A non-2xx status throws a Java IOException instead of returning, so wrap calls you expect to fail (or use `try_get` / `try_get_with_headers` in Rust):
 
 <Tabs syncKey="lang">
   <TabItem label="JavaScript">
@@ -179,17 +172,11 @@ except Exception as e:
 use jsmacros::prelude::*;
 
 fn main() {
-    let headers = Java::class("java.util.HashMap").new(&[]);
-    headers.call("put", &["Accept".into(), "application/json".into()]);
-
-    match Java::root("Request").try_call(
-        "get",
-        &["https://api.example.com/status".into(), headers],
+    match Request::try_get_with_headers(
+        "https://api.example.com/status",
+        [("Accept", "application/json")],
     ) {
-        Ok(res) => {
-            let body = res.call("text", &[]);
-            Chat::log(format!("response: {}", body.as_str().unwrap_or("")));
-        }
+        Ok(res) => Chat::log(format!("response: {}", res.text())),
         Err(err) => Chat::log(format!("request failed: {err}")),
     }
 }
@@ -252,19 +239,15 @@ ws.connect()
 use jsmacros::prelude::*;
 
 fn main() {
-    let ws = jsmacros::api::Request::create_ws("wss://echo.example.com");
+    let ws = Request::create_ws("wss://echo.example.com");
     let ws_connect = ws.clone();
-    let (on_msg, _msg_listener) = JsMacros::wrap(|args| {
-        Chat::log(format!("got: {}", args[1].as_str().unwrap_or("")));
-        Value::Null
+    ws.set_on_text_message(|_socket, text| {
+        Chat::log(format!("got: {text}"));
     });
-    let (on_connect, _conn_listener) = JsMacros::wrap(move |_| {
-        ws_connect.call("sendText", &["hello".into()]);
-        Value::Null
+    ws.set_on_connect(move |_socket, _headers| {
+        ws_connect.send_text("hello");
     });
-    ws.set("onTextMessage", on_msg);
-    ws.set("onConnect", on_connect);
-    ws.call("connect", &[]);
+    ws.connect();
     JsMacros::run();
 }
 ```

@@ -82,9 +82,9 @@ fn main() {
         if enabled { "enabled" } else { "disabled" }
     ));
 
-    while GlobalVars::get_boolean(name).unwrap_or(false) {
+    while GlobalVars::get_boolean(name) == Some(true) {
         Chat::log("do stuff here...");
-        Client::wait_tick(20);
+        Client::wait_ticks(20);
     }
 }
 ```
@@ -121,12 +121,12 @@ fn main() {
 | [JavaScript](/languages/javascript/) | Bundled GraalJS `24.0.1` | `.js` | Included in JsMacros `26+` |
 | [Ruby](/languages/ruby/) | JRuby (`jsmacros-ruby`) | `.rb` | JsMacros `2.0+` and Fabric Language Kotlin |
 | [Python](/languages/python/) | GraalPy `24.0.1` (`jsmacros-python`) | `.py`, `.python` | JsMacros `2.5.x`, Java `25`, and Fabric Loader `0.19.3+` |
-| [Rust](/languages/rust/) | Local `rustc` (`jsmacros-rust`, `0.1.0`) | `.rs` | JsMacros `2.4+` and `rustc` `1.80+` on launcher `PATH` |
+| [Rust](/languages/rust/) | Native binary (`jsmacros-rust`, `0.2.0`) | `.rs` | JsMacros `2.5+` and `rustc` `1.80+` on launcher `PATH` |
 
 ## Start here
 
 <LinkCard title="Install the mod" description="Download the single jar for Minecraft 26.1 to 26.4 and drop it in mods." href="/start/install/" />
-<LinkCard title="Set up editor autocomplete" description="Get JavaScript and TypeScript declarations or Python stubs for your editor." href="/languages/editor-setup/" />
+<LinkCard title="Set up editor autocomplete" description="Get JavaScript and TypeScript declarations, Python stubs, or Rust rust-analyzer support for your editor." href="/languages/editor-setup/" />
 
 ## Where this came from
 
