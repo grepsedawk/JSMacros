@@ -68,7 +68,7 @@ As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Exten
 
 For JsMacros 2.5.1, run `npm install --save-dev --save-exact jsmacros-types@2.5.1`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://jsmacros.com/languages/editor-setup/#install-from-npm).
 
-You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://jsmacros.com/languages/editor-setup/) page also has development header downloads, Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)), and `rust-analyzer` setup for Rust.
+You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://jsmacros.com/languages/editor-setup/) page also has development header downloads, Python stubs (`jsmacros-python-stubs-1.0.1.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)), and `rust-analyzer` setup for Rust.
 
 ## Development
 
