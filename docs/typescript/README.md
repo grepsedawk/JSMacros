@@ -32,7 +32,7 @@ Pick one Minecraft profile in `compilerOptions.types`. For JavaScript, use the [
 | 26.1, 26.1.1, 26.1.2 | `"types": ["jsmacros-types/26.1"]` |
 | 26.2 | `"types": ["jsmacros-types/26.2"]` |
 | 26.3 | `"types": ["jsmacros-types/26.3"]` |
-| 26.4 | `"types": ["jsmacros-types/26.4"]` |
+| 26.4, 26.4.1 | `"types": ["jsmacros-types/26.4"]` |
 
 `"types": ["jsmacros-types"]` uses the newest profile in the package. If you're switching from a zip, remove the old headers and `types/index.d.ts` from `include`.
 

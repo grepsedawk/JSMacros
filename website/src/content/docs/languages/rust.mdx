@@ -5,7 +5,7 @@ description: "Write Minecraft macros in Rust with jsmacros-rust. Uses the full t
 
 import { Aside } from '@astrojs/starlight/components';
 
-Rust support comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.2.0`, MIT), a companion Fabric mod that registers `.rs` files through JsMacros's `jsmacros` extension entrypoint (see [extensions](/reference/extensions/)). The mod compiles the bundled `jsmacros` crate plus your script using `rustc` (or `cargo build` when a `Cargo.toml` is present) and runs the native binary over a stdio bridge.
+Rust support comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust) (`0.2.1`, MIT), a companion Fabric mod that registers `.rs` files through JsMacros's `jsmacros` extension entrypoint (see [extensions](/reference/extensions/)). The mod compiles the bundled `jsmacros` crate plus your script using `rustc` (or `cargo build` when a `Cargo.toml` is present) and runs the native binary over a stdio bridge.
 
 <Aside type="caution" title="Only run scripts you trust">
 Every `.rs` trigger compiles and executes a native binary with your OS account's full permissions, outside the JVM.
@@ -20,7 +20,7 @@ JsMacros Rust requires:
 
 It does not require Fabric Language Kotlin.
 
-1. Download `jsmacros-rust-0.2.0.jar` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-rust/releases) and drop it into `mods/` next to JsMacros (a `jsmacros-rust` Modrinth listing is submitted and awaiting review, and dev builds are on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml)).
+1. Download `jsmacros-rust-0.2.1.jar` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-rust/releases) and drop it into `mods/` next to JsMacros (a `jsmacros-rust` Modrinth listing is submitted and awaiting review, and dev builds are on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml)).
 2. Launch Minecraft so the launcher sees `rustc` on `PATH`. On Prism Launcher, MultiMC, or desktop launchers started outside a terminal, verify that your shell profile updates the desktop environment `PATH` or add Cargo's `bin` directory explicitly.
 
 At startup, the mod extracts the `jsmacros` crate to `config/jsMacros/rust/jsmacros`, writes `config/jsMacros/Macros/rust-project.json` for `rust-analyzer`, and warms up the compiled `libjsmacros.rlib` cache in the background.

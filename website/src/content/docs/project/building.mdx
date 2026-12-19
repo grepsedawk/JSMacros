@@ -17,7 +17,7 @@ These commands use the current source on `main`. To reproduce an older release, 
 
 ## Minecraft profiles
 
-Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3`, or `26.4`. The default is `26.4`. The 26.1 profile covers Minecraft 26.1, 26.1.1, and 26.1.2. Each profile writes build products to `build/<profile>/` and distributable jars and docs to `dist/<profile>/`.
+Select a Minecraft target with `-PmcProfile=26.1`, `26.2`, `26.3`, or `26.4`. The default is `26.4`. The 26.1 profile covers Minecraft 26.1, 26.1.1, and 26.1.2, and the 26.4 profile covers 26.4 and 26.4.1. Each profile writes build products to `build/<profile>/` and distributable jars and docs to `dist/<profile>/`.
 
 ```sh
 ./gradlew check createDist checkProfileArtifacts -PmcProfile=26.2
@@ -30,7 +30,7 @@ CI runs `check createDist checkProfileArtifacts` for all 4 profiles on pushes an
 
 ## The universal jar
 
-Fabric Loader picks one implementation from `jsmacros-2.5.0-fabric.jar` before applying mixins. The jar has one copy of each shared language dependency. To build it from scratch:
+Fabric Loader picks one implementation from `jsmacros-2.5.1-fabric.jar` before applying mixins. The jar has one copy of each shared language dependency. To build it from scratch:
 
 ```sh
 for profile in 26.1 26.2 26.3 26.4; do
@@ -39,13 +39,13 @@ done
 ./gradlew checkUniversalJar
 ```
 
-That writes `dist/universal/jsmacros-2.5.0-fabric.jar`. Run `./gradlew checkUniversalCompatibility` to load it on every supported Minecraft version without opening a window. This needs Python 3 and downloads the clients and their libraries. Add `-PsmokeMinecraft=26.1.1` to check just one version.
+That writes `dist/universal/jsmacros-2.5.1-fabric.jar`. Run `./gradlew checkUniversalCompatibility` to load it on every supported Minecraft version without opening a window. This needs Python 3 and downloads the clients and their libraries. Add `-PsmokeMinecraft=26.1.1` to check just one version.
 
 To check both JavaScript and Python bindings with the packaged mods, run:
 
 ```sh
 python3 scripts/smoke-client.py --headless --minecraft-version 26.1.2 \
-  --jar dist/universal/jsmacros-2.5.0-fabric.jar \
+  --jar dist/universal/jsmacros-2.5.1-fabric.jar \
   --python-jar /path/to/jsmacros-python-1.0.0.jar
 ```
 
