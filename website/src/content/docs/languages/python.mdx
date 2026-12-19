@@ -6,14 +6,14 @@ description: "Write Minecraft macros as .py files with the jsmacros-python compa
 import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="Newer language support">
-Python support via `jsmacros-python` `1.0.0` is newer than JavaScript and Ruby, so test your scripts in game before relying on them.
+Python support via `jsmacros-python` `1.0.1` is newer than JavaScript and Ruby, so test your scripts in game before relying on them.
 </Aside>
 
 Python support comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python), a Fabric companion mod that bundles GraalPy `24.0.1` and LLVM as nested jars. The mod's own code is MIT licensed (the stub generator doclet remains MPL-2.0), while the bundled GraalPy and LLVM components carry their own licenses including UPL and GPLv2 with the Classpath Exception. It has no entrypoint of its own: JsMacros' built-in Graal extension detects Python automatically at startup and warms up `import json` in the background.
 
 ## Install
 
-`jsmacros-python` `1.0.0` supports Minecraft `26.1` through `26.4.1` and requires:
+`jsmacros-python` `1.0.1` supports Minecraft `26.1` through `26.4.1` and requires:
 
 - **JsMacros 26+** `2.5.x` (`>=2.5.0-0 <2.6.0`).
 - **Java 25** or newer.
@@ -21,7 +21,7 @@ Python support comes from [jsmacros-python](https://github.com/grepsedawk/jsmacr
 
 It does not require Fabric Language Kotlin or a system Python installation.
 
-1. Download `jsmacros-python-1.0.0.jar` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases) (around 130 MB because it bundles GraalPy and native LLVM; a `jsmacros-python` Modrinth listing is submitted and awaiting review, and unreleased dev builds are on the [build workflow](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml)).
+1. Download `jsmacros-python-1.0.1.jar` from [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases) (around 130 MB because it bundles GraalPy and native LLVM; a `jsmacros-python` Modrinth listing is submitted and awaiting review, and unreleased dev builds are on the [build workflow](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml)).
 2. Drop the jar into `mods/` next to `jsmacros-<version>-fabric.jar`.
 
 <Aside type="note">
@@ -58,4 +58,4 @@ Chat.log(str(items.size()))
 
 ## IDE stubs
 
-Editor autocomplete stubs ship on [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases) as `jsmacros-python-stubs-1.0.0.zip` (and as the `jsmacros-python-stubs` artifact on dev workflow runs). The zip contains `JsMacrosAC/` and setup notes for your editor. Guard imports with `if TYPE_CHECKING:` as shown in [editor setup](/languages/editor-setup/#python) so GraalPy ignores them at runtime.
+Editor autocomplete stubs ship on [GitHub Releases](https://github.com/grepsedawk/jsmacros-python/releases) as `jsmacros-python-stubs-1.0.1.zip` (and as the `jsmacros-python-stubs` artifact on dev workflow runs). The zip contains `JsMacrosAC/` and setup notes for your editor. Guard imports with `if TYPE_CHECKING:` as shown in [editor setup](/languages/editor-setup/#python) so GraalPy ignores them at runtime.
