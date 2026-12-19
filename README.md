@@ -29,9 +29,9 @@ JsMacros 26+ is a Fabric mod that runs scripts inside your Minecraft client. Scr
 ## Getting started
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version.
-2. Grab `jsmacros-<version>-fabric.jar` from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder. The same jar works on Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, and 26.4. Remove the old JsMacros jar first.
+2. Grab `jsmacros-<version>-fabric.jar` from [Modrinth](https://modrinth.com/mod/jsmacros-reloaded) or [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) and drop it into your `mods` folder. The same jar works on Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, and 26.4.1. Remove the old JsMacros jar first.
 
-   Fabric Loader needs to be at least 0.19.3 on 26.1 and 26.2, 0.19.5 on 26.3, and 0.20.1 on 26.4.
+   Fabric Loader needs to be at least 0.19.3 on 26.1 and 26.2, 0.19.5 on 26.3, and 0.20.1 on 26.4 and 26.4.1.
 
 3. Launch the game and press `K` to open the JsMacros hub.
 4. Create a script and bind it to a key or an event.
@@ -64,9 +64,9 @@ As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Exten
 
 ## Editor autocomplete
 
-[Editor setup](https://jsmacros.com/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers.
+[Editor setup](https://jsmacros.com/languages/editor-setup/) covers JavaScript autocomplete and TypeScript in VS Code, JetBrains editors, and Neovim. The mod jar is universal, but the headers depend on your Minecraft version. For 26.1.1 or 26.1.2, use the 26.1 headers. For 26.4.1, use the 26.4 headers.
 
-For JsMacros 2.5.0, run `npm install --save-dev --save-exact jsmacros-types@2.5.0`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://jsmacros.com/languages/editor-setup/#install-from-npm).
+For JsMacros 2.5.1, run `npm install --save-dev --save-exact jsmacros-types@2.5.1`. Then copy the [full `jsconfig.json` or `tsconfig.json` for your Minecraft profile](https://jsmacros.com/languages/editor-setup/#install-from-npm).
 
 You can also download `jsmacros-typescript-<profile>-<version>.zip` or `.tgz` from [GitHub releases](https://github.com/grepsedawk/JSMacros/releases) starting with 2.5.0. The [editor setup](https://jsmacros.com/languages/editor-setup/) page also has development header downloads, Python stubs (`jsmacros-python-stubs-1.0.0.zip` on [jsmacros-python Releases](https://github.com/grepsedawk/jsmacros-python/releases)), and `rust-analyzer` setup for Rust.
 
@@ -80,7 +80,7 @@ You need a JDK to launch Gradle (21 works) and the build utilizes a JDK 25 toolc
 ./gradlew createDist       # build the distributable jars
 ```
 
-Select a build target with `-PmcProfile` (default 26.4). Each target writes its build products to `build/<profile>` and its jars, docs, and TypeScript archives to `dist/<profile>`. The 26.1 target covers Minecraft 26.1, 26.1.1, and 26.1.2.
+Select a build target with `-PmcProfile` (default 26.4). Each target writes its build products to `build/<profile>` and its jars, docs, and TypeScript archives to `dist/<profile>`. The 26.1 target covers Minecraft 26.1, 26.1.1, and 26.1.2, and the 26.4 target covers 26.4 and 26.4.1.
 
 ```sh
 for profile in 26.1 26.2 26.3 26.4; do
@@ -96,7 +96,7 @@ The release jar merges all four targets. Build the four profiles above first, th
 ./gradlew checkUniversalJar
 ```
 
-That produces and checks `dist/universal/jsmacros-2.5.0-fabric.jar`. To run the headless smoke test against it:
+That produces and checks `dist/universal/jsmacros-2.5.1-fabric.jar`. To run the headless smoke test against it:
 
 ```sh
 ./gradlew checkUniversalCompatibility -PmcProfile=26.1 -PsmokeMinecraft=26.1.1
@@ -109,7 +109,7 @@ To prepare an isolated client smoke test for a packaged jar, pass the Minecraft 
 ```sh
 python3 scripts/smoke-client.py \
   --minecraft-version 26.1.1 \
-  --jar dist/universal/jsmacros-2.5.0-fabric.jar \
+  --jar dist/universal/jsmacros-2.5.1-fabric.jar \
   --prepare-only
 ```
 

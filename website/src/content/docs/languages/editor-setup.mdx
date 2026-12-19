@@ -9,10 +9,10 @@ The TypeScript headers give your editor autocomplete for `Chat`, `Player`, event
 
 ## Install from npm
 
-Install [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) at the same version as your mod. For JsMacros 2.5.0:
+Install [jsmacros-types](https://www.npmjs.com/package/jsmacros-types) at the same version as your mod. For JsMacros 2.5.1:
 
 ```sh
-npm install -D -E jsmacros-types@2.5.0
+npm install -D -E jsmacros-types@2.5.1
 ```
 
 For TypeScript on Minecraft 26.4, this is enough for `tsconfig.json`:
@@ -28,7 +28,7 @@ For TypeScript on Minecraft 26.4, this is enough for `tsconfig.json`:
 }
 ```
 
-Replace `26.4` with your Minecraft profile. Use `26.1` for 26.1.1 and 26.1.2. Leaving off `/26.4` selects the newest profile in that package version. `skipLibCheck` skips errors inside the Java declarations. TypeScript still checks your scripts.
+Replace `26.4` with your Minecraft profile. Use `26.1` for 26.1.1 and 26.1.2, and `26.4` for 26.4.1. Leaving off `/26.4` selects the newest profile in that package version. `skipLibCheck` skips errors inside the Java declarations. TypeScript still checks your scripts.
 
 For JavaScript, use the [project config below](#add-them-to-your-project) with the same `types` setting as above and remove `"types/index.d.ts"` from `include`. You don't need to import anything or download a zip. Remove any old headers to avoid loading two copies.
 
