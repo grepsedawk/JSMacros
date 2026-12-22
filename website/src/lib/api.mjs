@@ -80,6 +80,40 @@ const text = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 let cache;
 
+const EXCLUDED_API_PACKAGES = [
+	'io.noties.prism4j',
+	'xyz.wagyourtail.doclet',
+	'xyz.wagyourtail.jsmacros.access',
+	'xyz.wagyourtail.jsmacros.client.mixin',
+	'xyz.wagyourtail.jsmacros.client.access',
+];
+
+const INDEXABLE_API_PACKAGES = [
+	'xyz.wagyourtail.jsmacros.api',
+	'xyz.wagyourtail.jsmacros.client.api',
+	'xyz.wagyourtail.jsmacros.core.classes',
+	'xyz.wagyourtail.jsmacros.core.event',
+	'xyz.wagyourtail.jsmacros.core.helper',
+	'xyz.wagyourtail.jsmacros.core.helpers',
+	'xyz.wagyourtail.jsmacros.core.library',
+	'xyz.wagyourtail.jsmacros.core.service',
+];
+
+function matchesPackage(pkg, prefixes) {
+	return prefixes.some((prefix) => pkg === prefix || pkg.startsWith(`${prefix}.`));
+}
+
+export function isIndexableApiPackage(pkg) {
+	return matchesPackage(pkg, INDEXABLE_API_PACKAGES);
+}
+
+export function isIndexableApiSlug(slug) {
+	const parts = slug.split('/');
+	if (parts.length < 2) return false;
+	const pkg = parts.slice(0, -1).join('.');
+	return !matchesPackage(pkg, EXCLUDED_API_PACKAGES) && isIndexableApiPackage(pkg);
+}
+
 export function loadApi() {
 	if (cache !== undefined) return cache;
 	const found = findApiDir();
@@ -98,13 +132,10 @@ export function loadApi() {
 			const pkg = qualified.slice(0, qualified.length - simple.length - 1);
 			const kind = libraries.has(slug) ? 'library' : events.has(slug) ? 'event' : 'class';
 			const alias = libraries.get(slug) ?? events.get(slug) ?? null;
-			return { file, slug, simple, pkg, qualified, kind, alias, title: alias ?? simple };
+			const indexable = kind !== 'class' || isIndexableApiPackage(pkg);
+			return { file, slug, simple, pkg, qualified, kind, alias, indexable, title: alias ?? simple };
 		})
-		.filter(
-			({ pkg }) =>
-				!pkg.startsWith('xyz.wagyourtail.jsmacros.client.mixin') &&
-				!pkg.startsWith('xyz.wagyourtail.jsmacros.client.access'),
-		);
+		.filter(({ pkg }) => !matchesPackage(pkg, EXCLUDED_API_PACKAGES));
 	cache = { ...found, classes, bySlug: new Map(classes.map((c) => [c.slug, c])) };
 	return cache;
 }

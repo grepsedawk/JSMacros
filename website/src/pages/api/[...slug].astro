@@ -15,7 +15,11 @@ const kindLabel = { library: 'Library', event: 'Event', class: 'Type' }[entry.ki
 ---
 
 <StarlightPage
-	frontmatter={{ title: `${entry.title} ${kindLabel.toLowerCase()}`, description: summary }}
+	frontmatter={{
+		title: `${entry.title} ${kindLabel.toLowerCase()}`,
+		description: summary,
+		...(entry.indexable ? {} : { head: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, follow' } }] }),
+	}}
 	headings={headings}
 >
 	<div class="api-meta">

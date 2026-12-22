@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
-import { loadApi } from './src/lib/api.mjs';
+import { isIndexableApiSlug, loadApi } from './src/lib/api.mjs';
 
 const site = 'https://jsmacros.com';
 const repo = 'https://github.com/grepsedawk/JSMacros';
@@ -13,12 +14,24 @@ const apiLinks = (kind) =>
 		.sort((a, b) => a.title.localeCompare(b.title))
 		.map((entry) => ({ label: entry.title, link: `/api/${entry.slug}/` }));
 
+const isSitemapUrl = (page) => {
+	const { pathname } = new URL(page);
+	if (pathname === '/404/' || pathname === '/404.html') return false;
+	if (!pathname.startsWith('/api/') || pathname === '/api/') return true;
+	const slug = pathname.slice('/api/'.length).replace(/\/$/, '');
+	const entry = api?.bySlug.get(slug);
+	return entry ? entry.indexable : isIndexableApiSlug(slug);
+};
+
 export default defineConfig({
 	site,
 	integrations: [
 		starlight({
 			title: 'JsMacros 26+',
 			description: 'Script Minecraft with JavaScript, Ruby, Python, or Rust. A maintained fork of JsMacros for current Fabric versions.',
+			components: {
+				Head: './src/components/Head.astro',
+			},
 			logo: { src: './src/assets/logo-small.webp', alt: '' },
 			favicon: '/favicon.png',
 			head: [
@@ -95,5 +108,6 @@ export default defineConfig({
 				},
 			],
 		}),
+		sitemap({ filter: isSitemapUrl }),
 	],
 });
