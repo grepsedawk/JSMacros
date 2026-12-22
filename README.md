@@ -24,7 +24,7 @@
 
 ---
 
-JsMacros 26+ is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
+JsMacros 26+ is a Fabric mod that runs scripts inside your Minecraft client. Scripts react to game events (chat messages, ticks, keybinds, packets), read the player and the world, draw on the HUD and in the world, and send chat or commands. Full documentation, install guides, examples, and the API reference live at [jsmacros.com](https://jsmacros.com/). The original [JsMacros](https://github.com/wagyourtail/JsMacros) is no longer actively maintained, so this fork carries it forward on current Minecraft versions.
 
 ## Getting started
 
@@ -55,10 +55,10 @@ See [Minecraft version differences](https://jsmacros.com/start/install/#minecraf
 
 ## Languages
 
-- **JavaScript** runs on GraalJS and is bundled in the jar.
-- **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) ([GitHub](https://github.com/grepsedawk/jsmacros-ruby)), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
-- **Python** comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) (`v1.0.0`), a companion mod bundling GraalPy 24.0.1 and LLVM (dev builds also appear on [`main`](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml?query=branch%3Amain); submitted to Modrinth, awaiting review). Python 1.0.0 requires JsMacros 2.5.x, Java 25, and Fabric Loader 0.19.3+, and does not need Fabric Language Kotlin.
-- **Rust** comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust/releases) (`v0.2.0`), a companion mod with dev builds on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml) (submitted to Modrinth, awaiting review). Put the jar in `mods` and keep `rustc` 1.80+ on your Minecraft launcher's `PATH`. It targets JsMacros 2.5+ with the full typed API, cached builds, `rust-analyzer` support, and optional `Cargo.toml` projects, and needs no Fabric Language Kotlin.
+- **JavaScript** runs on GraalJS and is bundled in the jar ([JavaScript docs](https://jsmacros.com/languages/javascript/)).
+- **Ruby** comes from [jsmacros-ruby](https://modrinth.com/mod/jsmacros-ruby) ([GitHub](https://github.com/grepsedawk/jsmacros-ruby), [Ruby docs](https://jsmacros.com/languages/ruby/)), a companion mod that runs JRuby scripts with the same API in snake_case (`Player.get_player`, `Client.wait_tick`). Install it and [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) in `mods` alongside JsMacros.
+- **Python** comes from [jsmacros-python](https://github.com/grepsedawk/jsmacros-python/releases) (`v1.0.0`, [Python docs](https://jsmacros.com/languages/python/)), a companion mod bundling GraalPy 24.0.1 and LLVM (dev builds also appear on [`main`](https://github.com/grepsedawk/jsmacros-python/actions/workflows/build.yml?query=branch%3Amain); submitted to Modrinth, awaiting review). Python 1.0.0 requires JsMacros 2.5.x, Java 25, and Fabric Loader 0.19.3+, and does not need Fabric Language Kotlin.
+- **Rust** comes from [jsmacros-rust](https://github.com/grepsedawk/jsmacros-rust/releases) (`v0.2.0`, [Rust docs](https://jsmacros.com/languages/rust/)), a companion mod with dev builds on [GitHub Actions](https://github.com/grepsedawk/jsmacros-rust/actions/workflows/release.yml) (submitted to Modrinth, awaiting review). Put the jar in `mods` and keep `rustc` 1.80+ on your Minecraft launcher's `PATH`. It targets JsMacros 2.5+ with the full typed API, cached builds, `rust-analyzer` support, and optional `Cargo.toml` projects, and needs no Fabric Language Kotlin.
 
 As of 2.5.0, JsMacros no longer loads extension jars from `config/jsMacros/Extensions`. Extensions now come from Fabric mods, so if you used the old Python extension jar, delete it and install the Python mod instead.
 
