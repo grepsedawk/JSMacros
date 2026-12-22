@@ -1,0 +1,110 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+
+const { head, id, entry } = Astro.locals.starlightRoute;
+const site = 'https://jsmacros.com';
+const siteUrl = `${site}/`;
+const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const canonical = head.find((item) => item.tag === 'link' && item.attrs?.rel === 'canonical')?.attrs?.href ?? `${site}${pathname}`;
+const title = head.find((item) => item.tag === 'title')?.content?.trim() ?? entry?.data?.title ?? 'JsMacros 26+';
+const description = head.find((item) => item.tag === 'meta' && item.attrs?.name === 'description')?.attrs?.content?.trim() ?? entry?.data?.description ?? '';
+const robots = head.find((item) => item.tag === 'meta' && item.attrs?.name === 'robots')?.attrs?.content ?? '';
+const isNoindex = id === '404' || robots.toLowerCase().includes('noindex');
+const isHome = pathname === '/';
+
+const hasMeta = (attr, value) => head.some((item) => item.tag === 'meta' && item.attrs?.[attr] === value);
+
+const schemas = [];
+if (!isNoindex) {
+	if (isHome) {
+		schemas.push({
+			'@context': 'https://schema.org',
+			'@type': 'WebSite',
+			name: 'JsMacros 26+',
+			url: siteUrl,
+			description,
+			inLanguage: 'en',
+		});
+		schemas.push({
+			'@context': 'https://schema.org',
+			'@type': 'SoftwareApplication',
+			name: 'JsMacros 26+',
+			alternateName: ['JsMacros Reloaded', 'JsMacros'],
+			applicationCategory: 'GameApplication',
+			operatingSystem: 'Windows, macOS, Linux',
+			softwareRequirements: 'Minecraft 26.1+ with Fabric Loader',
+			url: siteUrl,
+			downloadUrl: 'https://modrinth.com/mod/jsmacros-reloaded',
+			license: 'https://www.mozilla.org/en-US/MPL/2.0/',
+			isAccessibleForFree: true,
+			offers: {
+				'@type': 'Offer',
+				price: '0',
+				priceCurrency: 'USD',
+			},
+			description,
+			sameAs: [
+				'https://github.com/grepsedawk/JSMacros',
+				'https://modrinth.com/mod/jsmacros-reloaded',
+			],
+		});
+	} else {
+		const headline = entry?.data?.title ?? title.replace(/\s*\|\s*JsMacros 26\+$/, '');
+		schemas.push({
+			'@context': 'https://schema.org',
+			'@type': 'TechArticle',
+			headline,
+			description,
+			url: canonical,
+			mainEntityOfPage: canonical,
+			inLanguage: 'en',
+			isPartOf: {
+				'@type': 'WebSite',
+				name: 'JsMacros 26+',
+				url: siteUrl,
+			},
+		});
+
+		const breadcrumbItems = [
+			{
+				'@type': 'ListItem',
+				position: 1,
+				name: 'JsMacros 26+',
+				item: siteUrl,
+			},
+		];
+		if (pathname.startsWith('/api/') && pathname !== '/api/') {
+			breadcrumbItems.push({
+				'@type': 'ListItem',
+				position: 2,
+				name: 'API reference',
+				item: `${site}/api/`,
+			});
+			breadcrumbItems.push({
+				'@type': 'ListItem',
+				position: 3,
+				name: headline,
+				item: canonical,
+			});
+		} else {
+			breadcrumbItems.push({
+				'@type': 'ListItem',
+				position: 2,
+				name: headline,
+				item: canonical,
+			});
+		}
+		schemas.push({
+			'@context': 'https://schema.org',
+			'@type': 'BreadcrumbList',
+			itemListElement: breadcrumbItems,
+		});
+	}
+}
+---
+
+<Default><slot /></Default>
+{!hasMeta('property', 'og:site_name') && <meta property="og:site_name" content="JsMacros 26+" />}
+{!hasMeta('name', 'twitter:title') && title && <meta name="twitter:title" content={title} />}
+{!hasMeta('name', 'twitter:description') && description && <meta name="twitter:description" content={description} />}
+{schemas.map((schema) => <script type="application/ld+json" set:html={JSON.stringify(schema)} />)}

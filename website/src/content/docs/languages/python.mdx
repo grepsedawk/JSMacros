@@ -1,6 +1,6 @@
 ---
 title: Python Minecraft macros
-description: "Write Minecraft macros as .py files with the jsmacros-python companion mod and GraalPy. Python support is newer than JavaScript and Ruby, so test scripts in game."
+description: Write Minecraft Fabric macros in Python (.py) with jsmacros-python and GraalPy. Install the companion mod, bind events, and set up IDE stubs.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -30,7 +30,7 @@ Starting with `2.5.0`, JsMacros ignores `config/jsMacros/Extensions/`. If you st
 
 ## Scripts
 
-Save files ending in `.py` or `.python` inside `config/jsMacros/Macros/`. Add triggers in the [macro hub](/start/hub/) just like JavaScript files. The JsMacros libraries (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on), `event`, `file`, and `context` are bound as globals using the same camelCase API as JavaScript.
+Save files ending in `.py` or `.python` inside `config/jsMacros/Macros/` (after [installing JsMacros 26+](/start/install/)). Add triggers in the [macro hub](/start/hub/) just like JavaScript files. The JsMacros libraries (`Chat`, `Client`, `Player`, `World`, `JsMacros`, and so on), `event`, `file`, and `context` are bound as globals using the same camelCase API as JavaScript (see the [API reference](/api/) and [events guide](/guides/events/)). For ready-to-run Python scripts, see the [examples page](/guides/examples/).
 
 Use `JavaWrapper.methodToJava` to hand Python functions to Java callbacks and listeners:
 
